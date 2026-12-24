@@ -765,7 +765,11 @@ class GenerateFragment : Fragment() {
                         prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D,
                     )
                     "sf3d" -> listOf(prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D)
-                    "hunyuan21" -> listOf(prefs.hfSpaceUrl to HfSpaceApi.CloudModel.HUNYUAN21)
+                    "hunyuan21" -> listOf(
+                        prefs.hfSpaceUrl to HfSpaceApi.CloudModel.HUNYUAN21,
+                        prefs.trellis1SpaceUrl to HfSpaceApi.CloudModel.TRELLIS1,
+                        prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D,
+                    )
                     else -> listOf(
                         prefs.trellis1SpaceUrl to HfSpaceApi.CloudModel.TRELLIS1,
                         prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D,
@@ -830,13 +834,21 @@ class GenerateFragment : Fragment() {
                                 "کێشەی ئینتەرنێت هەیە. ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵبدە.\n\n"
                             else -> ""
                         }
+                        val cleanMessage = (e.message ?: "Unknown error")
+                            .substringBefore("Authenticate with a Hugging Face token")
+                            .trim()
                         AlertDialog.Builder(ctx)
                             .setTitle("هەڵە ڕوویدا — Cloud generation failed")
-                            .setMessage(explanation + (e.message ?: "Unknown error"))
-                            .setPositiveButton("Open Settings") { _, _ ->
-                                (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
+                            .setMessage(explanation + cleanMessage)
+                            .setPositiveButton("SF3D بە ڕەنگەوە — بێ سنوور") { _, _ ->
+                                val p2 = ModlyPrefs(ctx)
+                                p2.cloudModel = "sf3d"
+                                if (::cloudModelSpinner.isInitialized) {
+                                    cloudModelSpinner.setSelection(cloudModelPosition("sf3d"))
+                                }
+                                doCloudGeneration(image, p2, token = "", textured = false, modelOverride = "sf3d")
                             }
-                            .setNegativeButton("On-device relief") { _, _ -> startReliefDialog() }
+                            .setNegativeButton("On-device relief (offline)") { _, _ -> startReliefDialog() }
                             .setNeutralButton("Close", null)
                             .show()
                     }
