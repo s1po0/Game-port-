@@ -671,7 +671,7 @@ object MeshIO {
         val json = buildString {
             append("{\"asset\":{\"version\":\"2.0\",\"generator\":\"Modly Android\"},")
             append("\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
-            append("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1}")
+            append("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1")
             if (withTex) append(",\"TEXCOORD_0\":3")
             append("},\"indices\":2,\"material\":0}]}]")
             if (withTex) {
