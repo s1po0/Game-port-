@@ -85,13 +85,16 @@ class ViewerActivity : AppCompatActivity() {
             if (path != null) File(path).name else "3D Viewer"
         glView = findViewById(R.id.viewer_gl)
         glView.setEGLContextClientVersion(2)
-        glView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY)
 
         val prefs = ModlyPrefs(this)
         val r = MeshRenderer(emptyMesh())
         r.autoRotate = prefs.autoRotate
         renderer = r
         glView.setRenderer(r)
+        // NOTE: setRenderMode must come AFTER setRenderer — GLSurfaceView
+        // creates its GL thread inside setRenderer, and setRenderMode
+        // dereferences it (NullPointerException on newer Android if first).
+        glView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY)
         findViewById<Button>(R.id.viewer_btn_rotate).text =
             if (r.autoRotate) "Auto-rotate: ON" else "Auto-rotate: OFF"
         findViewById<Button>(R.id.viewer_btn_grid).text = "Grid: ON"
