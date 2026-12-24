@@ -56,6 +56,9 @@ class GenerateFragment : Fragment() {
     private lateinit var imageName: TextView
     private lateinit var engineSpinner: Spinner
     private lateinit var engineHint: TextView
+    private lateinit var cloudModelSpinner: Spinner
+    private lateinit var cloudModelSection: LinearLayout
+    private lateinit var cloudModelHint: TextView
     private lateinit var modelSpinner: Spinner
     private lateinit var modelHint: TextView
     private lateinit var paramsContainer: LinearLayout
@@ -106,6 +109,9 @@ class GenerateFragment : Fragment() {
         imageName = view.findViewById(R.id.gen_image_name)
         engineSpinner = view.findViewById(R.id.gen_engine_spinner)
         engineHint = view.findViewById(R.id.gen_engine_hint)
+        cloudModelSpinner = view.findViewById(R.id.gen_cloud_model_spinner)
+        cloudModelSection = view.findViewById(R.id.gen_cloud_model_section)
+        cloudModelHint = view.findViewById(R.id.gen_cloud_model_hint)
         modelSpinner = view.findViewById(R.id.gen_model_spinner)
         modelHint = view.findViewById(R.id.gen_model_hint)
         paramsContainer = view.findViewById(R.id.gen_params_container)
@@ -136,7 +142,7 @@ class GenerateFragment : Fragment() {
             ctx,
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
-                "Cloud — Hugging Face Hunyuan3D · FREE · works on this phone (default)",
+                "Cloud — Hugging Face AI · FREE · works on this phone (default)",
                 "PC backend — your computer GPU · FREE (needs PC)",
                 "On-device relief — offline · FREE (no AI)",
             ),
@@ -152,6 +158,25 @@ class GenerateFragment : Fragment() {
                 val value = ENGINE_VALUES.getOrNull(pos) ?: "cloud"
                 prefs.engine = value
                 updateEngineHint(value)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        // Cloud model picker, right here on the Generate page so it is
+        // obvious which AI model will run (also changeable in Settings).
+        // Selection is saved to prefs immediately.
+        cloudModelSpinner.adapter = ArrayAdapter(
+            ctx,
+            android.R.layout.simple_spinner_dropdown_item,
+            CLOUD_MODEL_LABELS,
+        )
+        cloudModelSpinner.setSelection(cloudModelPosition(prefs.cloudModel))
+        updateCloudModelHint(prefs)
+        cloudModelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                val value = CLOUD_MODEL_VALUES.getOrNull(pos) ?: "trellis2"
+                prefs.cloudModel = value
+                updateCloudModelHint(prefs)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
@@ -187,6 +212,16 @@ class GenerateFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         refreshImagePreview()
+        // Cloud model / token may have been changed in Settings while away.
+        if (::cloudModelSpinner.isInitialized) {
+            val prefs = ModlyPrefs(requireContext())
+            val pos = cloudModelPosition(prefs.cloudModel)
+            if (cloudModelSpinner.selectedItemPosition != pos) {
+                cloudModelSpinner.setSelection(pos)
+            }
+            updateCloudModelHint(prefs)
+            updateEngineHint(prefs.engine)
+        }
         // Backend/models may have changed in Settings while we were away.
         loadModels()
     }
@@ -623,20 +658,52 @@ class GenerateFragment : Fragment() {
 
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
+        // The cloud model picker only belongs to the Cloud engine.
+        if (::cloudModelSection.isInitialized) {
+            cloudModelSection.visibility = if (engine == "cloud") View.VISIBLE else View.GONE
+        }
         engineHint.text = when (engine) {
-            "cloud" -> "DEFAULT · FREE · pick a photo and press Generate (internet needed). Models (Settings): TRELLIS.2 = strongest (best detail + color, free token); TripoSG = very detailed shape + texture (free token); SF3D = colored, no token (less detail); Hunyuan3D = most detailed shape, no token (no color). With no token, TRELLIS.2 automatically uses SF3D so you still get color.\nبێ تۆکن SF3D بە ڕەنگەوە کار دەکات."
+            "cloud" -> "DEFAULT · FREE · pick a photo, choose a cloud model BELOW, then press Generate (internet needed)."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
+        }
+    }
+
+    private fun cloudModelPosition(model: String): Int =
+        CLOUD_MODEL_VALUES.indexOf(model).coerceAtLeast(0)
+
+    private fun cloudModelDisplayName(model: String): String = when (model) {
+        "triposg" -> "TripoSG"
+        "sf3d" -> "SF3D"
+        "hunyuan21" -> "Hunyuan3D 2.1"
+        else -> "TRELLIS.2"
+    }
+
+    private fun updateCloudModelHint(prefs: ModlyPrefs) {
+        if (!::cloudModelHint.isInitialized) return
+        val model = prefs.cloudModel
+        val token = prefs.hfToken.trim()
+        val tokenLine = if (token.isBlank()) {
+            "⚠ No HF token saved yet — add a free token in Settings → HF token (optional for SF3D/Hunyuan).\n"
+        } else {
+            "✓ HF token saved (••••${token.takeLast(4)}) — TripoSG/TRELLIS.2 will use it.\n"
+        }
+        cloudModelHint.text = tokenLine + when (model) {
+            "triposg" -> "TripoSG — very detailed shape + texture. Needs the free token above; with NO token the app automatically uses SF3D (colored) so you still get a result.\nتریپۆ SG بە توکن کار دەکات؛ بێ توکن خۆکار SF3D بە ڕەنگەوە کار دەکات."
+            "sf3d" -> "SF3D — colored, no token needed, faster but less detail.\nSF3D بە ڕەنگەوە و بێ توکن کار دەکات."
+            "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no token needed, but no color (white/grey mesh).\nهونیوان وردەکاریی شێوەی زۆرە بەڵام بێ ڕەنگە."
+            else -> "TRELLIS.2 — strongest detail + color. Needs the free token above; with NO token the app automatically uses SF3D (colored).\nتریلیس بە توکن کار دەکات؛ بێ توکن خۆکار SF3D بە ڕەنگەوە کار دەکات."
         }
     }
 
     private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
         val token = prefs.hfToken.trim()
         var model = prefs.cloudModel
-        // TRELLIS.2's GPU job is refused for anonymous accounts (no token),
-        // so fall back silently to SF3D: colored, no token needed. Adding a
-        // free token in Settings later re-enables TRELLIS.2 automatically.
-        if (model == "trellis2" && token.isBlank()) model = "sf3d"
+        // TRELLIS.2's and TripoSG's GPU jobs are refused for anonymous
+        // accounts (no token), so fall back silently to SF3D: colored, no
+        // token needed. Adding a free token in Settings later re-enables
+        // the chosen model automatically.
+        if ((model == "trellis2" || model == "triposg") && token.isBlank()) model = "sf3d"
         doCloudGeneration(
             image, prefs,
             token = token,
@@ -651,7 +718,7 @@ class GenerateFragment : Fragment() {
         cancelled.set(false)
         currentJobId = null
         val model = modelOverride ?: prefs.cloudModel
-        setGeneratingUI(true, "Cloud AI: وێنەکەت ئامادە دەکرێت…", 3)
+        setGeneratingUI(true, "Cloud AI (${cloudModelDisplayName(model)}): وێنەکەت ئامادە دەکرێت…", 3)
         executor.execute {
             try {
                 val api = HfSpaceApi(
@@ -830,5 +897,12 @@ class GenerateFragment : Fragment() {
         /** Upstream backend default (api/routers/generation.py model_id default). */
         private const val FALLBACK_MODEL_ID = "sf3d"
         private val ENGINE_VALUES = listOf("cloud", "pc", "relief")
+        private val CLOUD_MODEL_VALUES = listOf("trellis2", "triposg", "sf3d", "hunyuan21")
+        private val CLOUD_MODEL_LABELS = listOf(
+            "TRELLIS.2 — strongest (best detail + color, free token)",
+            "TripoSG — very detailed shape + texture (free token)",
+            "SF3D — colored, no token (less detail)",
+            "Hunyuan3D 2.1 — most detailed shape, no color (no token)",
+        )
     }
 }

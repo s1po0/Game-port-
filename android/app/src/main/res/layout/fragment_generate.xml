@@ -102,6 +102,37 @@
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
 
+        <LinearLayout
+            android:id="@+id/gen_cloud_model_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cloud model — pick here (FREE · Hugging Face) · مۆدێلی کلاود لێرە هەڵبژێرە"
+                android:textColor="@color/modly_accent_light"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/gen_cloud_model_spinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
+            <TextView
+                android:id="@+id/gen_cloud_model_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text=""
+                android:textColor="@color/modly_text_dim"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
