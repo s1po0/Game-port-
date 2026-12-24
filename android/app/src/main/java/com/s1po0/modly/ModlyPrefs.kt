@@ -42,9 +42,9 @@ class ModlyPrefs(context: Context) {
             .ifBlank { "https://tencent-hunyuan3d-2-1.hf.space" }
         set(value) { prefs.edit().putString(KEY_HF_SPACE, value.trim()).apply() }
 
-    /** Cloud model: "hunyuan21" (default — works without a token) or "trellis2" (best quality, free token). */
+    /** Cloud model: "trellis2" (default — best quality with color, free token) or "hunyuan21" (works without a token). */
     var cloudModel: String
-        get() = prefs.getString(KEY_CLOUD_MODEL, "hunyuan21") ?: "hunyuan21"
+        get() = prefs.getString(KEY_CLOUD_MODEL, "trellis2") ?: "trellis2"
         set(value) { prefs.edit().putString(KEY_CLOUD_MODEL, value).apply() }
 
     var trellisSpaceUrl: String

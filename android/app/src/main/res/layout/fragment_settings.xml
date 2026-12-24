@@ -108,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO token, NO links (internet needed). Default model Hunyuan3D 2.1 runs free on Hugging Face GPUs. Pick TRELLIS.2 below for the best quality — it needs the optional FREE token (one-time paste, saved; also raises the daily limit and enables Hunyuan textures). بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO links (internet needed). Default model TRELLIS.2 (Microsoft) gives the best quality WITH color, but needs the FREE token below (one-time paste, saved, no card). Hunyuan3D 2.1 works with no token at all (geometry only, no color). بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
 

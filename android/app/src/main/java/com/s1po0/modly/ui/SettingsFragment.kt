@@ -74,8 +74,8 @@ class SettingsFragment : Fragment() {
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
-                "Hunyuan3D 2.1 — works without token (default)",
-                "TRELLIS.2 — best quality (free token)",
+                "Hunyuan3D 2.1 — works without token (no color)",
+                "TRELLIS.2 — best quality with color (default, free token)",
             ),
         )
         cloudModelSpinner.setSelection(if (currentCloudModel == "trellis2") 1 else 0)

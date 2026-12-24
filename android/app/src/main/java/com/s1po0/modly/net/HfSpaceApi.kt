@@ -209,12 +209,12 @@ class HfSpaceApi(
     private fun trellisNamedInputs(fileJson: String, settings: CloudSettings): List<String> = listOf(
         fileJson,
         trimNumber(settings.seed),
-        "\"1024\"",
+        "\"1536\"",
         "7.5", "0.7", "12", "5.0",
         "7.5", "0.5", "12", "3.0",
         "1.0", "0.0", "12", "3.0",
-        "300000",
-        "2048",
+        "500000",
+        "4096",
     )
 
     private fun generateWithFn(

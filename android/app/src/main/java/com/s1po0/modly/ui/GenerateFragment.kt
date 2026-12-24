@@ -624,7 +624,7 @@ class GenerateFragment : Fragment() {
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
         engineHint.text = when (engine) {
-            "cloud" -> "DEFAULT · FREE · NO SETUP NEEDED: no token, no links — just pick a photo and press Generate (internet needed). Model is chosen in Settings: Hunyuan3D 2.1 works with no token; TRELLIS.2 = best quality (free token). For Hunyuan, a free token in Settings is optional (more generations + textures).\nبێ هیچ ڕێکخستنێک: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            "cloud" -> "DEFAULT · FREE · pick a photo and press Generate (internet needed). Model is chosen in Settings: TRELLIS.2 = best quality WITH color (free token, one-time); Hunyuan3D 2.1 works with no token (geometry only, no color).\nبەپێشوازی TRELLIS.2ـە بە ڕەنگەوە — تۆکنی خۆڕایی پێویستە."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
@@ -632,10 +632,26 @@ class GenerateFragment : Fragment() {
 
     private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
         val token = prefs.hfToken.trim()
-        // No setup needed: with no token we just try the free anonymous
-        // geometry mode. The Settings token is optional — it only raises
-        // the daily quota and enables textures.
         val trellis = prefs.cloudModel == "trellis2"
+        if (trellis && token.isBlank()) {
+            // TRELLIS.2's GPU job is refused for anonymous accounts, so ask
+            // once — with a one-tap fallback to the no-token Hunyuan model.
+            AlertDialog.Builder(requireContext())
+                .setTitle("TRELLIS.2 — باشترین مۆدێڵە بە ڕەنگەوە")
+                .setMessage(
+                    "TRELLIS.2 مۆدێڵە ڕەنگاورەنگەکان دروست دەکات بە باشترین کوالێتی، بەڵام پێویستی بە تۆکنێکی خۆڕایییە: یەک جار لە Settings دایدەنێیت (٢ خولەک، پارە نییە، کارتی بانکی ناوێت) و هەڵدەگیرێت.\n\n" +
+                        "یان دەتوانیت ئێستا بە Hunyuan3D بەردەوام بیت — بێ تۆکن کار دەکات بەڵام بێ ڕەنگە.",
+                )
+                .setPositiveButton("تۆکنی خۆڕایی زیاد بکە (Settings)") { _, _ ->
+                    (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
+                }
+                .setNegativeButton("Hunyuan3D بەکاربێنە ئێستا") { _, _ ->
+                    doCloudGeneration(image, prefs, token = "", textured = false, modelOverride = "hunyuan21")
+                }
+                .setNeutralButton("هەڵوەشاندنەوە", null)
+                .show()
+            return
+        }
         doCloudGeneration(
             image, prefs,
             token = token,
@@ -644,14 +660,19 @@ class GenerateFragment : Fragment() {
         )
     }
 
-    private fun doCloudGeneration(image: File, prefs: ModlyPrefs, token: String, textured: Boolean) {
+    private fun doCloudGeneration(image: File, prefs: ModlyPrefs, token: String, textured: Boolean, modelOverride: String? = null) {
         val ctx = requireContext()
         cancelled.set(false)
         currentJobId = null
+        val model = modelOverride ?: prefs.cloudModel
         setGeneratingUI(true, "Cloud AI: وێنەکەت ئامادە دەکرێت…", 3)
         executor.execute {
             try {
-                val api = HfSpaceApi(prefs.effectiveCloudSpaceUrl, token.ifBlank { null }, if (prefs.cloudModel == "trellis2") HfSpaceApi.CloudModel.TRELLIS2 else HfSpaceApi.CloudModel.HUNYUAN21)
+                val api = HfSpaceApi(
+                    if (model == "trellis2") prefs.trellisSpaceUrl else prefs.hfSpaceUrl,
+                    token.ifBlank { null },
+                    if (model == "trellis2") HfSpaceApi.CloudModel.TRELLIS2 else HfSpaceApi.CloudModel.HUNYUAN21,
+                )
                 val uploadFile = Storage.uploadCopy(ctx, image)
                 val base = "cloud_hunyuan_${System.currentTimeMillis()}"
                 val outDir = File(Storage.meshesDir(ctx), "cloud").apply { mkdirs() }
@@ -707,7 +728,7 @@ class GenerateFragment : Fragment() {
                             HfSpaceApi.CloudException.Kind.QUOTA ->
                                 "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە — بێ تۆکن سنوورەکە زۆر بچووکە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.\n" +
                                     "دواتر هەوڵبدەرەوە. یان بۆ سنووری زیاتر لە Settings تۆکنێکی خۆڕایی دابنێ (ئارەزوومەندانەیە، پارە نییە)." +
-                                    (if (prefs.cloudModel == "trellis2") "\nTRELLIS.2 تۆکنی خۆڕایی پێویستە — یان بگەڕێوە بۆ Hunyuan3D لە Settings کە بێ تۆکن کار دەکات." else "") + "\n\n"
+                                    (if (model == "trellis2") "\nTRELLIS.2 تۆکنی خۆڕایی پێویستە — یان بگەڕێوە بۆ Hunyuan3D لە Settings کە بێ تۆکن کار دەکات." else "") + "\n\n"
                             HfSpaceApi.CloudException.Kind.AUTH ->
                                 "تۆکنەکە ڕەتکرایەوە. دەتوانیت بەبێ تۆکنیش هەوڵبدەیتەوە — یان لە Settings تۆکنێکی نوێ دابنێ.\n\n"
                             HfSpaceApi.CloudException.Kind.NETWORK ->
