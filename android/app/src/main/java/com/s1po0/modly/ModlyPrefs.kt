@@ -42,6 +42,20 @@ class ModlyPrefs(context: Context) {
             .ifBlank { "https://tencent-hunyuan3d-2-1.hf.space" }
         set(value) { prefs.edit().putString(KEY_HF_SPACE, value.trim()).apply() }
 
+    /** Cloud model: "hunyuan21" (default — works without a token) or "trellis2" (best quality, free token). */
+    var cloudModel: String
+        get() = prefs.getString(KEY_CLOUD_MODEL, "hunyuan21") ?: "hunyuan21"
+        set(value) { prefs.edit().putString(KEY_CLOUD_MODEL, value).apply() }
+
+    var trellisSpaceUrl: String
+        get() = prefs.getString(KEY_TRELLIS_SPACE, "").orEmpty()
+            .ifBlank { "https://microsoft-trellis-2.hf.space" }
+        set(value) { prefs.edit().putString(KEY_TRELLIS_SPACE, value.trim()).apply() }
+
+    /** Space URL for the currently selected cloud model. */
+    val effectiveCloudSpaceUrl: String
+        get() = if (cloudModel == "trellis2") trellisSpaceUrl else hfSpaceUrl
+
     /** Generate engine: "cloud" (default — free, works on the phone), "pc" or "relief". */
     var engine: String
         get() = prefs.getString(KEY_ENGINE, "cloud") ?: "cloud"
@@ -62,5 +76,7 @@ class ModlyPrefs(context: Context) {
         private const val KEY_HF_TOKEN = "hf_token"
         private const val KEY_HF_SPACE = "hf_space_url"
         private const val KEY_ENGINE = "generate_engine"
+        private const val KEY_CLOUD_MODEL = "cloud_model"
+        private const val KEY_TRELLIS_SPACE = "trellis_space_url"
     }
 }

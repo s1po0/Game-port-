@@ -394,6 +394,10 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
     private var wireBuf: IntBuffer? = null
     private var gridBuf: FloatBuffer? = null
     private var hasColors: Boolean = false
+    private var uvBuf: FloatBuffer? = null
+    private var hasTexture: Boolean = false
+    private var pendingTexBytes: ByteArray? = null
+    private var textureHandle: Int = 0
     private var vertCount: Int = 0
     private var indexCount: Int = 0
     private var wireCount: Int = 0
@@ -409,6 +413,13 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
         vertCount = m.vertexCount
         indexCount = m.indices.size
         hasColors = m.colors != null
+        hasTexture = m.uvs != null && m.textureImage != null
+        uvBuf = floatBuffer(m.uvs ?: FloatArray(m.vertexCount * 2))
+        pendingTexBytes = if (hasTexture) m.textureImage else null
+        if (textureHandle != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(textureHandle), 0)
+            textureHandle = 0
+        }
         posBuf = floatBuffer(m.positions)
         normBuf = floatBuffer(m.normals)
         colorBuf = floatBuffer(m.colors ?: FloatArray(m.positions.size))
@@ -478,6 +489,9 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
         val aPos = GLES20.glGetAttribLocation(program, "aPos")
         val aNorm = GLES20.glGetAttribLocation(program, "aNorm")
         val aColor = GLES20.glGetAttribLocation(program, "aColor")
+        val aUV = GLES20.glGetAttribLocation(program, "aUV")
+        val uTex = GLES20.glGetUniformLocation(program, "uTex")
+        val uUseTexture = GLES20.glGetUniformLocation(program, "uUseTexture")
 
         fun setMat(loc: Int, m: FloatArray) {
             if (loc >= 0) GLES20.glUniformMatrix4fv(loc, 1, false, m, 0)
@@ -486,15 +500,28 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
         setMat(uModel, model)
         if (uUseColor >= 0) GLES20.glUniform1f(uUseColor, if (hasColors && mode == 0) 1f else 0f)
         if (uMode >= 0) GLES20.glUniform1i(uMode, mode)
+        if (hasTexture && textureHandle == 0) {
+            val bytes = pendingTexBytes
+            if (bytes != null) textureHandle = uploadTexture(bytes)
+            if (textureHandle == 0) hasTexture = false
+        }
+        if (uUseTexture >= 0) {
+            GLES20.glUniform1f(uUseTexture, if (hasTexture && textureHandle != 0) 1f else 0f)
+        }
+        if (hasTexture && textureHandle != 0) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureHandle)
+            if (uTex >= 0) GLES20.glUniform1i(uTex, 0)
+        }
 
         val useWire = mode == 3 && wireBuf != null && wireCount > 0
         if (useWire) {
-            bindAttribs(aPos, aNorm, aColor)
+            bindAttribs(aPos, aNorm, aColor, aUV)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
             val ib = wireBuf ?: return
             glDrawElementsInt(GLES20.GL_LINES, ib, wireCount)
         } else if (indexCount > 0 && vertCount > 0) {
-            bindAttribs(aPos, aNorm, aColor)
+            bindAttribs(aPos, aNorm, aColor, aUV)
             val ib = indexBuf ?: return
             glDrawElementsInt(GLES20.GL_TRIANGLES, ib, indexCount)
         }
@@ -514,9 +541,10 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(aPos)
         if (aNorm >= 0) GLES20.glDisableVertexAttribArray(aNorm)
         if (aColor >= 0) GLES20.glDisableVertexAttribArray(aColor)
+        if (aUV >= 0) GLES20.glDisableVertexAttribArray(aUV)
     }
 
-    private fun bindAttribs(aPos: Int, aNorm: Int, aColor: Int) {
+    private fun bindAttribs(aPos: Int, aNorm: Int, aColor: Int, aUV: Int) {
         if (aPos >= 0) {
             posBuf?.position(0)
             GLES20.glEnableVertexAttribArray(aPos)
@@ -531,6 +559,11 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
             colorBuf?.position(0)
             GLES20.glEnableVertexAttribArray(aColor)
             GLES20.glVertexAttribPointer(aColor, 3, GLES20.GL_FLOAT, false, 0, colorBuf)
+        }
+        if (aUV >= 0) {
+            uvBuf?.position(0)
+            GLES20.glEnableVertexAttribArray(aUV)
+            GLES20.glVertexAttribPointer(aUV, 2, GLES20.GL_FLOAT, false, 0, uvBuf)
         }
     }
 
@@ -555,6 +588,26 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
         return ib
     }
 
+    /** Decode PNG/JPEG/WebP bytes and upload as a GL texture. GL thread only. Returns 0 on failure. */
+    private fun uploadTexture(bytes: ByteArray): Int {
+        val bmp = try {
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (e: Throwable) {
+            null
+        } ?: return 0
+        val handles = IntArray(1)
+        GLES20.glGenTextures(1, handles, 0)
+        val h = handles[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, h)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_REPEAT)
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+        bmp.recycle()
+        return if (GLES20.glGetError() == GLES20.GL_NO_ERROR) h else 0
+    }
+
     private fun createProgram(vs: String, fs: String): Int {
         fun compile(type: Int, src: String): Int {
             val shader = GLES20.glCreateShader(type)
@@ -574,11 +627,14 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
             attribute vec3 aPos;
             attribute vec3 aNorm;
             attribute vec3 aColor;
+            attribute vec2 aUV;
             uniform mat4 uMVP;
             uniform mat4 uModel;
             varying vec3 vN;
             varying vec3 vC;
+            varying vec2 vUV;
             void main() {
+                vUV = aUV;
                 vC = aColor;
                 vN = normalize(mat3(uModel) * aNorm);
                 gl_Position = uMVP * vec4(aPos, 1.0);
@@ -588,6 +644,9 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
             precision mediump float;
             varying vec3 vN;
             varying vec3 vC;
+            varying vec2 vUV;
+            uniform sampler2D uTex;
+            uniform float uUseTexture;
             uniform int uMode;
             uniform float uUseColor;
             void main() {
@@ -601,6 +660,7 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
                     return;
                 }
                 vec3 base = mix(vec3(0.66, 0.60, 0.92), vC, uUseColor);
+                if (uMode == 0 && uUseTexture > 0.5) base = texture2D(uTex, vUV).rgb;
                 if (uMode == 1) base = vec3(0.74, 0.70, 0.80);
                 if (uMode == 3) base = vec3(0.70, 0.60, 1.0);
                 vec3 L = normalize(vec3(0.5, 0.8, 0.6));

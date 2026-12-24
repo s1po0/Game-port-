@@ -108,9 +108,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO token, NO links (internet needed). Your photo is processed free on Hugging Face's Hunyuan3D GPU. The free token below is OPTIONAL — it only raises the daily limit and enables textures. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO token, NO links (internet needed). Default model Hunyuan3D 2.1 runs free on Hugging Face GPUs. Pick TRELLIS.2 below for the best quality — it needs the optional FREE token (one-time paste, saved; also raises the daily limit and enables Hunyuan textures). بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Cloud model" />
+
+        <Spinner
+            android:id="@+id/settings_cloud_model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
 
         <TextView
             android:layout_width="wrap_content"

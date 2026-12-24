@@ -1,5 +1,11 @@
 package com.s1po0.modly.ui
 
+import android.widget.ArrayAdapter
+
+import android.widget.AdapterView
+
+import android.widget.Spinner
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -36,6 +42,9 @@ class SettingsFragment : Fragment() {
     private lateinit var hfTokenEdit: EditText
     private lateinit var hfSpaceEdit: EditText
     private lateinit var hfResult: TextView
+    private lateinit var cloudModelSpinner: Spinner
+    private var currentCloudModel: String = "hunyuan21"
+    private var cloudModelReady: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -57,8 +66,32 @@ class SettingsFragment : Fragment() {
         hfTokenEdit = view.findViewById(R.id.settings_hf_token)
         hfSpaceEdit = view.findViewById(R.id.settings_hf_space)
         hfResult = view.findViewById(R.id.settings_hf_result)
+        cloudModelSpinner = view.findViewById(R.id.settings_cloud_model)
         hfTokenEdit.setText(prefs.hfToken)
-        hfSpaceEdit.setText(prefs.hfSpaceUrl)
+        currentCloudModel = if (prefs.cloudModel == "trellis2") "trellis2" else "hunyuan21"
+        hfSpaceEdit.setText(storedSpaceUrl(prefs, currentCloudModel))
+        cloudModelSpinner.adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                "Hunyuan3D 2.1 — works without token (default)",
+                "TRELLIS.2 — best quality (free token)",
+            ),
+        )
+        cloudModelSpinner.setSelection(if (currentCloudModel == "trellis2") 1 else 0)
+        cloudModelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (!cloudModelReady) return
+                val next = if (pos == 1) "trellis2" else "hunyuan21"
+                if (next == currentCloudModel) return
+                // Keep whatever URL the user typed for the previous model.
+                saveSpaceUrlFor(prefs, currentCloudModel, hfSpaceEdit.text.toString().trim())
+                currentCloudModel = next
+                hfSpaceEdit.setText(storedSpaceUrl(prefs, next))
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        cloudModelReady = true
         aboutText = view.findViewById(R.id.settings_about_text)
 
         urlEdit.setText(prefs.backendUrl)
@@ -83,7 +116,8 @@ class SettingsFragment : Fragment() {
         view.findViewById<View>(R.id.settings_btn_save).setOnClickListener {
             prefs.backendUrl = urlEdit.text.toString()
             prefs.hfToken = hfTokenEdit.text.toString().trim()
-            prefs.hfSpaceUrl = hfSpaceEdit.text.toString().trim()
+            prefs.cloudModel = cloudModelValue()
+            saveSpaceUrlFor(prefs, cloudModelValue(), hfSpaceEdit.text.toString().trim())
             prefs.defaultCollection = collectionEdit.text.toString().ifBlank { "Default" }
             urlEdit.setText(prefs.backendUrl)
             collectionEdit.setText(prefs.defaultCollection)
@@ -160,8 +194,9 @@ class SettingsFragment : Fragment() {
         }
         view.findViewById<View>(R.id.settings_btn_hf_save).setOnClickListener {
             prefs.hfToken = hfTokenEdit.text.toString().trim()
-            prefs.hfSpaceUrl = hfSpaceEdit.text.toString().trim()
-            hfSpaceEdit.setText(prefs.hfSpaceUrl)
+            prefs.cloudModel = cloudModelValue()
+            saveSpaceUrlFor(prefs, cloudModelValue(), hfSpaceEdit.text.toString().trim())
+            hfSpaceEdit.setText(storedSpaceUrl(prefs, cloudModelValue()))
             hfResult.text = if (prefs.hfToken.isBlank()) {
                 "Saved (no token yet — cloud will try anonymous geometry-only mode)."
             } else {
@@ -178,11 +213,13 @@ class SettingsFragment : Fragment() {
             hfResult.text = "Testing cloud Space at $space … (it may take a minute to wake up)"
             executor.execute {
                 try {
-                    val endpoints = HfSpaceApi(space, token.ifBlank { null }).probe()
-                    val ok = endpoints.contains("generation_all") || endpoints.contains("shape_generation")
+                    val cm = if (cloudModelValue() == "trellis2") HfSpaceApi.CloudModel.TRELLIS2 else HfSpaceApi.CloudModel.HUNYUAN21
+                    val endpoints = HfSpaceApi(space, token.ifBlank { null }, cm).probe()
+                    val ok = endpoints.contains("generation_all") || endpoints.contains("shape_generation") || cm == HfSpaceApi.CloudModel.TRELLIS2
                     runOnView {
                         hfResult.text = if (ok) {
-                            "✓ Cloud reachable. Endpoints: ${endpoints.joinToString(", ")}"
+                            if (endpoints.isEmpty()) "✓ Cloud reachable (endpoint found)."
+                            else "✓ Cloud reachable. Endpoints: ${endpoints.joinToString(", ")}"
                         } else {
                             "Cloud answered but no generation endpoint found. Endpoints: ${endpoints.joinToString(", ")}"
                         }
@@ -203,6 +240,16 @@ class SettingsFragment : Fragment() {
         refreshStorageInfo()
         refreshCrashInfo()
     }
+
+    private fun storedSpaceUrl(prefs: ModlyPrefs, model: String): String =
+        if (model == "trellis2") prefs.trellisSpaceUrl else prefs.hfSpaceUrl
+
+    private fun saveSpaceUrlFor(prefs: ModlyPrefs, model: String, url: String) {
+        if (model == "trellis2") prefs.trellisSpaceUrl = url else prefs.hfSpaceUrl = url
+    }
+
+    private fun cloudModelValue(): String =
+        if (::cloudModelSpinner.isInitialized && cloudModelSpinner.selectedItemPosition == 1) "trellis2" else currentCloudModel
 
     override fun onResume() {
         super.onResume()

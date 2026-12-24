@@ -624,7 +624,7 @@ class GenerateFragment : Fragment() {
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
         engineHint.text = when (engine) {
-            "cloud" -> "DEFAULT · FREE · NO SETUP NEEDED: no token, no links — just pick a photo and press Generate (internet needed). Your photo goes to Hugging Face's free Hunyuan3D GPU. A free token in Settings is optional (more daily generations + textures).\nبێ هیچ ڕێکخستنێک: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            "cloud" -> "DEFAULT · FREE · NO SETUP NEEDED: no token, no links — just pick a photo and press Generate (internet needed). Model is chosen in Settings: Hunyuan3D 2.1 works with no token; TRELLIS.2 = best quality (free token). For Hunyuan, a free token in Settings is optional (more generations + textures).\nبێ هیچ ڕێکخستنێک: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
@@ -635,10 +635,12 @@ class GenerateFragment : Fragment() {
         // No setup needed: with no token we just try the free anonymous
         // geometry mode. The Settings token is optional — it only raises
         // the daily quota and enables textures.
+        val trellis = prefs.cloudModel == "trellis2"
         doCloudGeneration(
             image, prefs,
             token = token,
-            textured = token.isNotBlank() && textureSwitch.isChecked,
+            // TRELLIS.2 always paints a textured mesh in one step.
+            textured = !trellis && token.isNotBlank() && textureSwitch.isChecked,
         )
     }
 
@@ -649,7 +651,7 @@ class GenerateFragment : Fragment() {
         setGeneratingUI(true, "Cloud AI: وێنەکەت ئامادە دەکرێت…", 3)
         executor.execute {
             try {
-                val api = HfSpaceApi(prefs.hfSpaceUrl, token.ifBlank { null })
+                val api = HfSpaceApi(prefs.effectiveCloudSpaceUrl, token.ifBlank { null }, if (prefs.cloudModel == "trellis2") HfSpaceApi.CloudModel.TRELLIS2 else HfSpaceApi.CloudModel.HUNYUAN21)
                 val uploadFile = Storage.uploadCopy(ctx, image)
                 val base = "cloud_hunyuan_${System.currentTimeMillis()}"
                 val outDir = File(Storage.meshesDir(ctx), "cloud").apply { mkdirs() }
@@ -657,10 +659,10 @@ class GenerateFragment : Fragment() {
                 val whiteDest = File(outDir, "${base}_white.glb")
                 val settings = HfSpaceApi.CloudSettings(
                     textured = textured,
-                    steps = 30,
+                    steps = 45,
                     guidanceScale = 5.0,
                     seed = (0..999999).random().toDouble(),
-                    octreeResolution = 256,
+                    octreeResolution = 320,
                     removeBackground = true,
                     numChunks = 8000,
                     randomizeSeed = true,
@@ -704,7 +706,8 @@ class GenerateFragment : Fragment() {
                         val explanation = when (e.kind) {
                             HfSpaceApi.CloudException.Kind.QUOTA ->
                                 "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە — بێ تۆکن سنوورەکە زۆر بچووکە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.\n" +
-                                    "دواتر هەوڵبدەرەوە. یان بۆ سنووری زیاتر لە Settings تۆکنێکی خۆڕایی دابنێ (ئارەزوومەندانەیە، پارە نییە).\n\n"
+                                    "دواتر هەوڵبدەرەوە. یان بۆ سنووری زیاتر لە Settings تۆکنێکی خۆڕایی دابنێ (ئارەزوومەندانەیە، پارە نییە)." +
+                                    (if (prefs.cloudModel == "trellis2") "\nTRELLIS.2 تۆکنی خۆڕایی پێویستە — یان بگەڕێوە بۆ Hunyuan3D لە Settings کە بێ تۆکن کار دەکات." else "") + "\n\n"
                             HfSpaceApi.CloudException.Kind.AUTH ->
                                 "تۆکنەکە ڕەتکرایەوە. دەتوانیت بەبێ تۆکنیش هەوڵبدەیتەوە — یان لە Settings تۆکنێکی نوێ دابنێ.\n\n"
                             HfSpaceApi.CloudException.Kind.NETWORK ->

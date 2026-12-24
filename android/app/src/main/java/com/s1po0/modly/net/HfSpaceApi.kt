@@ -34,7 +34,9 @@ import java.util.UUID
 class HfSpaceApi(
     spaceUrlRaw: String,
     private val token: String?,
+    private val model: CloudModel = CloudModel.HUNYUAN21,
 ) {
+    enum class CloudModel { HUNYUAN21, TRELLIS2 }
     val root: String = spaceUrlRaw.trim().trimEnd('/')
 
     class CancelledByUser : IOException("Cancelled by user")
@@ -169,6 +171,10 @@ class HfSpaceApi(
     ): File {
         onProgress("Contacting Hugging Face GPU Space…", 3)
         val (deps, compTypes) = loadConfig()
+        if (model == CloudModel.TRELLIS2) {
+            val fnIndex = findTrellisFn(deps, compTypes)
+            return generateWithFn(image, settings.copy(textured = false), fnIndex, deps[fnIndex], compTypes, isCancelled, onProgress, destGlb, destWhiteGlb)
+        }
         val apiName = if (settings.textured) "generation_all" else "shape_generation"
         val fnIndex = deps.indexOfFirst { it["api_name"].jsonString() == apiName }
         if (fnIndex < 0) {
@@ -179,6 +185,37 @@ class HfSpaceApi(
         }
         return generateWithFn(image, settings, fnIndex, deps[fnIndex], compTypes, isCancelled, onProgress, destGlb, destWhiteGlb)
     }
+
+    /**
+     * The official TRELLIS.2 Space (microsoft/TRELLIS.2) exposes its generate
+     * event without an api_name, so find it by shape: the dependency with the
+     * most inputs whose first input is an image component.
+     */
+    private fun findTrellisFn(deps: List<Map<String, Any?>>, compTypes: Map<Int, String>): Int {
+        fun inputIds(dep: Map<String, Any?>): List<Int> =
+            dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        val best = deps.indices.maxByOrNull { i ->
+            val ids = inputIds(deps[i])
+            val firstIsImage = ids.firstOrNull()?.let { compTypes[it] == "image" } == true
+            ids.size + if (firstIsImage) 1000 else 0
+        } ?: -1
+        if (best < 0 || inputIds(deps[best]).size < 10) {
+            throw CloudException("This Space has no TRELLIS.2 generation endpoint. Its API may have changed.", CloudException.Kind.SERVER)
+        }
+        return best
+    }
+
+    /** Named queue inputs for TRELLIS.2's generate_glb, in UI order with the Space's own advanced defaults. One step: textured PBR GLB out. */
+    private fun trellisNamedInputs(fileJson: String, settings: CloudSettings): List<String> = listOf(
+        fileJson,
+        trimNumber(settings.seed),
+        "\"1024\"",
+        "7.5", "0.7", "12", "5.0",
+        "7.5", "0.5", "12", "3.0",
+        "1.0", "0.0", "12", "3.0",
+        "300000",
+        "2048",
+    )
 
     private fun generateWithFn(
         image: File,
@@ -200,7 +237,7 @@ class HfSpaceApi(
             append(",\"orig_name\":\"input.jpg\"}")
         }
         // Named inputs in the order the official app declares them.
-        val named = listOf(
+        val named = if (model == CloudModel.TRELLIS2) trellisNamedInputs(fileJson, settings) else listOf(
             fileJson, "null", "null", "null", "null",
             settings.steps.toString(),
             trimNumber(settings.guidanceScale),
@@ -371,6 +408,7 @@ class HfSpaceApi(
     private data class FileRef(val path: String, val url: String?)
 
     private fun pickFile(value: Any?): FileRef? {
+        if (value is String && value.isNotBlank()) return FileRef(value, null)
         val obj = value.jsonObj() ?: return null
         val inner = obj["value"].jsonObj() ?: obj
         val path = inner["path"].jsonString() ?: return null

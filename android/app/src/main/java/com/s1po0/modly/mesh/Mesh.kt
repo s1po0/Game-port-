@@ -9,16 +9,21 @@ import kotlin.math.sqrt
  * positions: xyz * vertexCount
  * indices:   3 * triangleCount (counter-clockwise front faces)
  * colors:    optional rgb * vertexCount (vertex colours, e.g. GLB base colour)
+ * uvs:       optional uv * vertexCount (GLB TEXCOORD_0)
+ * textureImage: optional encoded PNG/JPEG bytes for the base-colour texture
  */
 class MeshData(
     val positions: FloatArray,
     val indices: IntArray,
     val colors: FloatArray? = null,
+    val uvs: FloatArray? = null,
+    val textureImage: ByteArray? = null,
 ) {
     init {
         require(positions.size % 3 == 0) { "positions must be xyz triplets" }
         require(indices.size % 3 == 0) { "indices must be triangle triplets" }
         if (colors != null) require(colors.size == positions.size) { "colors must match positions" }
+        if (uvs != null) require(uvs.size == positions.size / 3 * 2) { "uvs must be pairs per vertex" }
     }
 
     val vertexCount: Int get() = positions.size / 3
@@ -55,7 +60,7 @@ class MeshData(
         else Bounds(minX, minY, minZ, maxX, maxY, maxZ)
     }
 
-    fun copy(): MeshData = MeshData(positions.copyOf(), indices.copyOf(), colors?.copyOf())
+    fun copy(): MeshData = MeshData(positions.copyOf(), indices.copyOf(), colors?.copyOf(), uvs?.copyOf(), textureImage?.copyOf())
 
     /** Copy centred on the origin and scaled so the bounding sphere radius is ~1. For display only. */
     fun normalizedCopy(): MeshData {
@@ -71,7 +76,7 @@ class MeshData(
             out[i + 2] = (positions[i + 2] - b.centerZ) * scale
             i += 3
         }
-        return MeshData(out, indices.copyOf(), colors?.copyOf())
+        return MeshData(out, indices.copyOf(), colors?.copyOf(), uvs?.copyOf(), textureImage?.copyOf())
     }
 
     companion object {

@@ -120,4 +120,17 @@ class MeshPipelineTest {
         val b = obj["b"] as Map<*, *>
         assertEquals(-300.0, b["c"] as Double, 0.0001)
     }
+
+    @Test
+    fun glbTextureRoundTrip() {
+        val base = MeshGenerators.torusKnotSample()
+        val texBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4)
+        val uvs = FloatArray(base.vertexCount * 2) { (it % 7) / 7f }
+        val src = com.s1po0.modly.mesh.MeshData(base.positions, base.indices, base.colors, uvs, texBytes)
+        val loaded = MeshIO.loadGlb(MeshIO.writeGlb(src))
+        assertTrue(loaded.uvs != null)
+        assertEquals(uvs.size, loaded.uvs!!.size)
+        assertEquals(3f / 7f, loaded.uvs!![3], 0.001f)
+        assertTrue(texBytes.contentEquals(loaded.textureImage!!))
+    }
 }

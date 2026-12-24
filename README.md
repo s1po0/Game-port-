@@ -66,7 +66,7 @@ format conversion, library, and an offline heightmap-relief generator.
 |---|---|
 | Home (recents, quick actions) | ✅ Home — backend status, quick actions, recents, recent backend runs |
 | Generate (image → model picker, dynamic params, remesh, texture, seed…) | ✅ Generate — same multipart API, dynamic `/model/params`, remesh/texture/collection/prompt, job progress + cancel |
-| 3D viewer (solid/wireframe/normals/matcap/UV) | ✅ OpenGL viewer — Solid/Clay/Normals/Wireframe, orbit/pinch/pan, grid, auto-rotate (textures: GLB base colour only, see Limitations) |
+| 3D viewer (solid/wireframe/normals/matcap/UV) | ✅ OpenGL viewer — Solid/Clay/Normals/Wireframe, orbit/pinch/pan, grid, auto-rotate (GLB base-colour textures rendered when present) |
 | Mesh edit: smooth, decimate, sculpt | ✅ Smooth + Decimate on-device · sculpt stays desktop-only |
 | Export GLB/OBJ/STL/PLY, OrcaSlicer link | ✅ Export GLB/OBJ/STL/PLY via system save dialog (STL = 3D-print path) |
 | Image Studio | ✅ Crop (1:1, 4:5, 16:9), rotate/flip, brightness/contrast, grayscale/invert, BG→white/transparent, undo — threshold BG, not AI matting |
@@ -84,7 +84,7 @@ format conversion, library, and an offline heightmap-relief generator.
 بە هۆکاری هەڵەکە و دوگمەی Copy/Share بۆ ناردنی تەواوی logـەکە بۆم. هەروەها
 **Settings → Last crash log** هەڵە کۆتاییەکە هەڵدەگرێت. تکایە logـەکە بنێرە بۆ ئەوەی هەڵەکە بە ڕاستی بدۆزرێتەوە و چاک بکرێت.
 
-### هەموو شتێک خۆڕاییە — Engineـی Cloud بەپێشوازی (v0.1.4)
+### هەموو شتێک خۆڕاییە — Engineـی Cloud بەپێشوازی (v0.1.7)
 
 لەم ئەپەدا **هیچ APIـی بەپارە نییە** — هەموو مۆدێڵەکان خۆڕایین:
 - **Cloud (بەپێشوازی/default):** مۆدێڵی فەرمی Hunyuan3D 2.1ـی Tencent لەسەر GPUـی خۆڕایی Hugging Face — لەسەر هەمان مۆبایلەکەت کار دەکات، PC ناوێت.
@@ -94,6 +94,7 @@ format conversion, library, and an offline heightmap-relief generator.
 **هیچ ڕێکخستنێک پێویست نییە:** وێنەیەک هەڵبژێرە و **Generate** دابگرە — ئەپەکە خۆی هەوڵی بێ-تۆکن (anonymous) دەدات لەسەر GPUـی خۆڕایی Hugging Face.
 سنووری بێ-تۆکن بچووکە و هاوبەشە لەگەڵ هەمووان، بۆیە هەندێک جار پەیامی «سنوور تەواوە، دواتر هەوڵبدەرەوە» دەردەکەوێت.
 تۆکنی خۆڕایی لە Settings **ئارەزوومەندانەیە** (تەنها بۆ سنووری زیاتر و texture): **Settings → Get a free token** → ئەکاونتێکی خۆڕایی (پارە نییە، کارتی بانکی ناوێت) → تۆکنەکە دابنێ → Save.
+لە Settings دەتوانیت مۆدێلی Cloud بگۆڕیت بۆ **TRELLIS.2** (باشترین کوالێتی، textureـی PBR لە یەک هەنگاو) — ئەویش تۆکنی خۆڕایی دەوێت. بەبێ تۆکن Hunyuan3D کار دەکات.
 وەشانی پێشوو (v0.1.3) لە بێ-تۆکنیدا پەنجەرەیەکی دەهێنایە پێشەوە؛ لە v0.1.4 ئەو پەنجەرەیە لابراوە — Generate دابگرە، بەس.
 
 ## Offline (no PC needed)
@@ -105,7 +106,7 @@ format conversion, library, and an offline heightmap-relief generator.
 
 ## Limitations (honest list)
 
-- GLB **textures are not rendered** (material base colour only). Generated textured meshes look clay-like here; use the desktop app (or another viewer) for textured previews. Geometry, normals and vertex colours are correct.
+- GLB base-colour **textures are rendered** when the file carries them (TEXCOORD_0 + embedded image): textured cloud/PC models show their texture in the viewer, in Solid mode. Untextured files show vertex/base colours as before; Clay/Normals/Wireframe modes ignore textures by design.
 - Node transforms in complex multi-node GLBs are applied; exotic skinning/animation is ignored (static meshes only).
 - AI generation, model downloads, extension installs, the workflow node editor, sculpting and the Ollama agent require the PC app.
 - The distributed APK is debug-signed for personal sideloading. See below to sign your own release.

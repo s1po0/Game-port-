@@ -15,7 +15,7 @@ import kotlin.math.sqrt
  * Load / save / edit triangle meshes: GLB, glTF, OBJ, STL, PLY.
  * Pure Kotlin/JVM (no Android types) so it is unit-testable.
  *
- * GLB textures are not rendered (material base colour only) — see README.
+ * GLB base-colour textures are carried through (uvs + image bytes) and rendered by the viewer.
  */
 object MeshIO {
 
@@ -390,6 +390,8 @@ object MeshIO {
         val bufferViews = root["bufferViews"].jsonArr().orEmpty()
         val meshes = root["meshes"].jsonArr().orEmpty()
         val materials = root["materials"].jsonArr().orEmpty()
+        val textures = root["textures"].jsonArr().orEmpty()
+        val images = root["images"].jsonArr().orEmpty()
 
         fun readAccessorNumbers(index: Int): DoubleArray {
             val acc = accessors.getOrNull(index).jsonObj() ?: throw IOException("Missing accessor $index")
@@ -451,6 +453,9 @@ object MeshIO {
         val indices = ArrayList<Int>()
         val colors = ArrayList<Float>()
         var hasColors = false
+        val uvs = ArrayList<Float>()
+        var hasUvs = false
+        var capturedTexture: ByteArray? = null
 
         fun materialColor(matIndex: Int?): FloatArray? {
             if (matIndex == null) return null
@@ -465,6 +470,35 @@ object MeshIO {
             )
         }
 
+        /** Embedded base-colour image bytes for a material, if any. First texture wins. */
+        fun materialTexture(matIndex: Int?): ByteArray? {
+            if (matIndex == null) return null
+            val mat = materials.getOrNull(matIndex).jsonObj() ?: return null
+            val pbr = mat["pbrMetallicRoughness"].jsonObj() ?: return null
+            val bct = pbr["baseColorTexture"].jsonObj() ?: return null
+            val texIdx = bct["index"].jsonInt() ?: return null
+            val tex = textures.getOrNull(texIdx).jsonObj() ?: return null
+            val imgIdx = tex["source"].jsonInt() ?: return null
+            val img = images.getOrNull(imgIdx).jsonObj() ?: return null
+            val bvIdx = img["bufferView"].jsonInt()
+            if (bvIdx != null) {
+                val bv = bufferViews.getOrNull(bvIdx).jsonObj() ?: return null
+                val bufferIdx = bv["buffer"].jsonInt() ?: 0
+                val data = buffers.getOrNull(bufferIdx) ?: return null
+                val off = bv["byteOffset"].jsonInt() ?: 0
+                val len = bv["byteLength"].jsonInt() ?: return null
+                if (off < 0 || len < 0 || off + len > data.size) return null
+                return data.copyOfRange(off, off + len)
+            }
+            val uri = img["uri"].jsonString() ?: return null
+            if (uri.startsWith("data:")) {
+                val comma = uri.indexOf(',')
+                if (comma < 0) return null
+                return try { java.util.Base64.getDecoder().decode(uri.substring(comma + 1)) } catch (e: Exception) { null }
+            }
+            return null // external image files are not loaded
+        }
+
         fun addPrimitive(prim: Map<String, Any?>, world: FloatArray) {
             val attrs = prim["attributes"].jsonObj() ?: return
             val posIdx = attrs["POSITION"].jsonInt() ?: return
@@ -472,6 +506,17 @@ object MeshIO {
             val vertCount = posNums.size / 3
             val baseVertex = positions.size / 3
             val color = materialColor(prim["material"].jsonInt())
+            if (capturedTexture == null) capturedTexture = materialTexture(prim["material"].jsonInt())
+            val uvIdx = attrs["TEXCOORD_0"].jsonInt()
+            val uvNums: DoubleArray? = if (uvIdx != null) {
+                try { readAccessorNumbers(uvIdx) } catch (e: Exception) { null }
+            } else null
+            if (uvNums != null && !hasUvs) {
+                // Backfill previous vertices with (0,0).
+                val existingVerts = positions.size / 3
+                repeat(existingVerts * 2) { uvs.add(0f) }
+                hasUvs = true
+            }
             if (color != null && !hasColors) {
                 // Backfill previous vertices with a neutral clay grey.
                 val existing = positions.size // 3 floats per vertex already
@@ -486,6 +531,13 @@ object MeshIO {
                 if (hasColors) {
                     val c = color ?: floatArrayOf(0.72f, 0.72f, 0.75f)
                     colors.add(c[0]); colors.add(c[1]); colors.add(c[2])
+                }
+                if (hasUvs) {
+                    if (uvNums != null && i * 2 + 1 < uvNums.size) {
+                        uvs.add(uvNums[i * 2].toFloat()); uvs.add(uvNums[i * 2 + 1].toFloat())
+                    } else {
+                        uvs.add(0f); uvs.add(0f)
+                    }
                 }
                 i++
             }
@@ -569,6 +621,8 @@ object MeshIO {
             positions.toFloatArray(),
             indices.toIntArray(),
             if (hasColors) colors.toFloatArray() else null,
+            if (hasUvs) uvs.toFloatArray() else null,
+            capturedTexture,
         )
     }
 
@@ -598,33 +652,68 @@ object MeshIO {
             idxBytes = bb.array()
         }
 
+        val srcUvs = mesh.uvs
+        val srcTex = mesh.textureImage
+        val withTex = srcUvs != null && srcTex != null
+        val uvBytes: ByteArray = if (withTex) {
+            val bb = ByteBuffer.allocate(srcUvs!!.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+            bb.asFloatBuffer().put(srcUvs)
+            bb.array()
+        } else ByteArray(0)
+        val texBytes: ByteArray = if (withTex) srcTex!! else ByteArray(0)
+        val mime = if (texBytes.size >= 2 && texBytes[0] == 0x89.toByte() && texBytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
+        val uvOffset = posBytes.size + normBytes.size + idxBytes.size
+        val texOffset = uvOffset + uvBytes.size
+        val binLen = texOffset + texBytes.size
+
         val b = mesh.bounds
         fun f(v: Float): String = v.toString()
         val json = buildString {
             append("{\"asset\":{\"version\":\"2.0\",\"generator\":\"Modly Android\"},")
             append("\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
-            append("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2,\"material\":0}]}]")
-            append(",\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.72,0.62,0.95,1.0],\"metallicFactor\":0.0,\"roughnessFactor\":0.85}}]")
+            append("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1}")
+            if (withTex) append(",\"TEXCOORD_0\":3")
+            append("},\"indices\":2,\"material\":0}]}]")
+            if (withTex) {
+                append(",\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},\"metallicFactor\":0.0,\"roughnessFactor\":0.85}}]")
+            } else {
+                append(",\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.72,0.62,0.95,1.0],\"metallicFactor\":0.0,\"roughnessFactor\":0.85}}]")
+            }
             append(",\"bufferViews\":[")
             append("{\"buffer\":0,\"byteOffset\":0,\"byteLength\":").append(posBytes.size).append(",\"target\":34962},")
             append("{\"buffer\":0,\"byteOffset\":").append(posBytes.size).append(",\"byteLength\":").append(normBytes.size).append(",\"target\":34962},")
             append("{\"buffer\":0,\"byteOffset\":").append(posBytes.size + normBytes.size).append(",\"byteLength\":").append(idxBytes.size).append(",\"target\":34963}")
+            if (withTex) {
+                append(",{\"buffer\":0,\"byteOffset\":").append(uvOffset).append(",\"byteLength\":").append(uvBytes.size).append(",\"target\":34962}")
+                append(",{\"buffer\":0,\"byteOffset\":").append(texOffset).append(",\"byteLength\":").append(texBytes.size).append("}")
+            }
             append("],\"accessors\":[")
             append("{\"bufferView\":0,\"componentType\":5126,\"count\":").append(mesh.vertexCount)
             append(",\"type\":\"VEC3\",\"min\":[").append(f(b.minX)).append(',').append(f(b.minY)).append(',').append(f(b.minZ))
             append("],\"max\":[").append(f(b.maxX)).append(',').append(f(b.maxY)).append(',').append(f(b.maxZ)).append("]},")
             append("{\"bufferView\":1,\"componentType\":5126,\"count\":").append(mesh.vertexCount).append(",\"type\":\"VEC3\"},")
             append("{\"bufferView\":2,\"componentType\":").append(idxComp).append(",\"count\":").append(mesh.indices.size).append(",\"type\":\"SCALAR\"}")
-            append("],\"buffers\":[{\"byteLength\":").append(posBytes.size + normBytes.size + idxBytes.size).append("}]}")
+            if (withTex) {
+                append(",{\"bufferView\":3,\"componentType\":5126,\"count\":").append(mesh.vertexCount).append(",\"type\":\"VEC2\"}")
+            }
+            append("],\"buffers\":[{\"byteLength\":").append(binLen).append("}]")
+            if (withTex) {
+                append(",\"images\":[{\"bufferView\":4,\"mimeType\":\"").append(mime).append("\"}],\"textures\":[{\"source\":0}]")
+            }
+            append("}")
         }
         var jsonBytes = json.toByteArray(Charsets.UTF_8)
         val jsonPad = (4 - jsonBytes.size % 4) % 4
         if (jsonPad > 0) jsonBytes = jsonBytes + ByteArray(jsonPad) { 0x20 }
-        val binPad = (4 - (posBytes.size + normBytes.size + idxBytes.size) % 4) % 4
-        val binBytes = ByteArray(posBytes.size + normBytes.size + idxBytes.size + binPad)
+        val binPad = (4 - binLen % 4) % 4
+        val binBytes = ByteArray(binLen + binPad)
         posBytes.copyInto(binBytes, 0)
         normBytes.copyInto(binBytes, posBytes.size)
         idxBytes.copyInto(binBytes, posBytes.size + normBytes.size)
+        if (withTex) {
+            uvBytes.copyInto(binBytes, uvOffset)
+            texBytes.copyInto(binBytes, texOffset)
+        }
 
         val total = 12 + 8 + jsonBytes.size + 8 + binBytes.size
         val out = ByteArray(total)
@@ -669,7 +758,7 @@ object MeshIO {
             }
             positions = next
         }
-        return MeshData(positions, mesh.indices.copyOf(), mesh.colors?.copyOf())
+        return MeshData(positions, mesh.indices.copyOf(), mesh.colors?.copyOf(), mesh.uvs?.copyOf(), mesh.textureImage?.copyOf())
     }
 
     /**
