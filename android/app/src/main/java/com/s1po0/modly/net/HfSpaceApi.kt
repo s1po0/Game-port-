@@ -36,7 +36,7 @@ class HfSpaceApi(
     private val token: String?,
     private val model: CloudModel = CloudModel.HUNYUAN21,
 ) {
-    enum class CloudModel { HUNYUAN21, TRELLIS2, SF3D, TRIPOSG }
+    enum class CloudModel { HUNYUAN21, TRELLIS2, TRELLIS1, SF3D, TRIPOSG }
     val root: String = spaceUrlRaw.trim().trimEnd('/')
 
     class CancelledByUser : IOException("Cancelled by user")
@@ -175,8 +175,11 @@ class HfSpaceApi(
             val fnIndex = findTrellisFn(deps, compTypes)
             return generateWithFn(image, settings.copy(textured = false), fnIndex, deps[fnIndex], compTypes, isCancelled, onProgress, destGlb, destWhiteGlb)
         }
+        if (model == CloudModel.TRELLIS1) {
+            return generateTrellis1(image, settings, deps, compTypes, isCancelled, onProgress, destGlb)
+        }
         if (model == CloudModel.SF3D) {
-            return generateSf3d(image, deps, compTypes, isCancelled, onProgress, destGlb)
+            return generateSf3d(image, settings, deps, compTypes, isCancelled, onProgress, destGlb)
         }
         if (model == CloudModel.TRIPOSG) {
             return generateTripoSg(image, deps, compTypes, isCancelled, onProgress, destGlb)
@@ -215,7 +218,7 @@ class HfSpaceApi(
     private fun trellisNamedInputs(fileJson: String, settings: CloudSettings): List<String> = listOf(
         fileJson,
         trimNumber(settings.seed),
-        "\"1536\"",
+        if (settings.steps >= 50) "\"1536\"" else "\"1024\"",
         "7.5", "0.7", "12", "5.0",
         "7.5", "0.5", "12", "3.0",
         "1.0", "0.0", "12", "3.0",
@@ -278,6 +281,7 @@ class HfSpaceApi(
 
     private fun generateSf3d(
         image: File,
+        settings: CloudSettings,
         deps: List<Map<String, Any?>>,
         compTypes: Map<Int, String>,
         isCancelled: () -> Boolean,
@@ -293,15 +297,16 @@ class HfSpaceApi(
         val session = UUID.randomUUID().toString().replace("-", "").substring(0, 11)
         // Step 1: remove background (stores the processed image in session state).
         onProgress("SF3D: removing background…", 15)
+        val textureSize = if (settings.steps >= 50) "2048" else "1024"
         val step1 = buildJoinData(
-            listOf("\"Remove Background\"", fileJson, "0.85", "\"None\"", "-1", "2048"),
+            listOf("\"Remove Background\"", fileJson, "0.85", "\"None\"", "-1", textureSize),
             inputIds, compTypes,
         )
         queueAndWait(fnIndex, dep, step1, session, isCancelled, onProgress)
         // Step 2: generate the textured mesh from the session state image.
         onProgress("SF3D: generating your colored 3D model…", 30)
         val step2 = buildJoinData(
-            listOf("\"Run\"", fileJson, "0.85", "\"None\"", "-1", "2048"),
+            listOf("\"Run\"", fileJson, "0.85", "\"None\"", "-1", textureSize),
             inputIds, compTypes,
         )
         val output = queueAndWait(fnIndex, dep, step2, session, isCancelled, onProgress)
@@ -357,6 +362,92 @@ class HfSpaceApi(
             ?: output.lastOrNull()?.let { pickFile(it) }
             ?: throw CloudException("TripoSG finished but returned no mesh.", CloudException.Kind.SERVER)
         onProgress("Downloading the 3D model…", 90)
+        downloadFile(ref, destGlb)
+        return destGlb
+    }
+
+    /**
+     * Community TRELLIS Space (trellis-community/TRELLIS, TRELLIS.1 weights).
+     * Its generate event reserves 120s of ZeroGPU, which fits the anonymous
+     * free allowance (about one model/day), so it works with no token at
+     * all. Two steps in one session: preprocess (background removal, like
+     * the UI upload handler), then generate_and_extract_glb.
+     * Outputs: [state, video, GLB model, GLB download].
+     */
+    private fun findTrellis1Fn(deps: List<Map<String, Any?>>, compTypes: Map<Int, String>): Int {
+        fun inputIds(dep: Map<String, Any?>): List<Int> =
+            dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        fun outputCount(dep: Map<String, Any?>): Int = dep["outputs"].jsonArr()?.size ?: 0
+        val best = deps.indices.firstOrNull { i ->
+            val ids = inputIds(deps[i])
+            outputCount(deps[i]) == 4 && ids.size >= 10 &&
+                ids.firstOrNull()?.let { compTypes[it] == "image" } == true
+        } ?: -1
+        if (best < 0) {
+            throw CloudException("This Space has no TRELLIS generation endpoint. Its API may have changed.", CloudException.Kind.SERVER)
+        }
+        return best
+    }
+
+    private fun generateTrellis1(
+        image: File,
+        settings: CloudSettings,
+        deps: List<Map<String, Any?>>,
+        compTypes: Map<Int, String>,
+        isCancelled: () -> Boolean,
+        onProgress: (String, Int) -> Unit,
+        destGlb: File,
+    ): File {
+        val fnIndex = findTrellis1Fn(deps, compTypes)
+        val dep = deps[fnIndex]
+        val inputIds = dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        onProgress("Uploading photo...", 8)
+        val uploadedPath = upload(image)
+        var imageJson = fileJsonFor(uploadedPath)
+        val session = UUID.randomUUID().toString().replace("-", "").substring(0, 11)
+        // Step 1 (best effort): the Space's own preprocess event (rembg),
+        // exactly what its upload handler runs in the web UI.
+        try {
+            val preIndex = deps.indices.firstOrNull { i ->
+                val ids = deps[i]["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+                val outs = deps[i]["outputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+                ids.size == 1 && outs.size == 1 &&
+                    compTypes[ids[0]] == "image" && compTypes[outs[0]] == "image"
+            } ?: -1
+            if (preIndex >= 0) {
+                onProgress("TRELLIS: preparing photo (background removal)...", 14)
+                val preIds = deps[preIndex]["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+                val preOut = queueAndWait(preIndex, deps[preIndex], buildJoinData(listOf(imageJson), preIds, compTypes), session, isCancelled, onProgress)
+                val processed = pickFile(preOut.getOrNull(0))
+                if (processed != null) imageJson = fileJsonFor(processed.path)
+            }
+        } catch (e: CancelledByUser) {
+            throw e
+        } catch (_: Exception) {
+            // Preprocess is best-effort: fall through with the raw photo.
+        }
+        // Step 2: generate. Named tokens (the is_multiimage State input is
+        // auto-filled with null by buildJoinData).
+        onProgress("TRELLIS: generating detailed textured model (can take 1-2 minutes)...", 25)
+        val trellisSteps = if (settings.steps >= 50) "20" else "12"
+        val trellisTexture = if (settings.steps >= 50) "2048" else "1024"
+        val named = listOf(
+            imageJson,
+            "[]",
+            trimNumber(settings.seed),
+            "7.5", trellisSteps,
+            "3.0", trellisSteps,
+            "\"stochastic\"",
+            "0.95",
+            trellisTexture,
+        )
+        val dataJson = buildJoinData(named, inputIds, compTypes)
+        val output = queueAndWait(fnIndex, dep, dataJson, session, isCancelled, onProgress)
+        val ref = pickFile(output.getOrNull(2))
+            ?: pickFile(output.getOrNull(3))
+            ?: output.firstNotNullOfOrNull { pickFile(it) }
+            ?: throw CloudException("TRELLIS finished but returned no mesh.", CloudException.Kind.SERVER)
+        onProgress("Downloading the 3D model...", 90)
         downloadFile(ref, destGlb)
         return destGlb
     }

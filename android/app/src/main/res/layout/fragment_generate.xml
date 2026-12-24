@@ -131,6 +131,21 @@
                 android:text=""
                 android:textColor="@color/modly_text_dim"
                 android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Quality mode — دوخی کوالێتی"
+                android:textColor="@color/modly_accent_light"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/gen_quality_spinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
         </LinearLayout>
 
         <TextView

@@ -78,10 +78,11 @@ class SettingsFragment : Fragment() {
         cloudModelSpinner = view.findViewById(R.id.settings_cloud_model)
         hfTokenEdit.setText(prefs.hfToken)
         currentCloudModel = when (prefs.cloudModel) {
+            "trellis2" -> "trellis2"
             "sf3d" -> "sf3d"
             "hunyuan21" -> "hunyuan21"
             "triposg" -> "triposg"
-            else -> "trellis2"
+            else -> "trellis1"
         }
         hfSpaceEdit.setText(storedSpaceUrl(prefs, currentCloudModel))
         cloudModelSpinner.adapter = ArrayAdapter(
@@ -89,6 +90,7 @@ class SettingsFragment : Fragment() {
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
                 "TRELLIS.2 — strongest detail + color",
+                "TRELLIS — most detailed free (no setup needed)",
                 "TripoSG — very detailed shape + texture",
                 "SF3D — colored, fast (less detail)",
                 "Hunyuan3D 2.1 — most detailed shape, no color",
@@ -96,20 +98,22 @@ class SettingsFragment : Fragment() {
         )
         cloudModelSpinner.setSelection(
             when (currentCloudModel) {
-                "triposg" -> 1
-                "sf3d" -> 2
-                "hunyuan21" -> 3
-                else -> 0
+                "trellis2" -> 0
+                "triposg" -> 2
+                "sf3d" -> 3
+                "hunyuan21" -> 4
+                else -> 1
             },
         )
         cloudModelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 if (!cloudModelReady) return
                 val next = when (pos) {
-                    1 -> "triposg"
-                    2 -> "sf3d"
-                    3 -> "hunyuan21"
-                    else -> "trellis2"
+                    0 -> "trellis2"
+                    2 -> "triposg"
+                    3 -> "sf3d"
+                    4 -> "hunyuan21"
+                    else -> "trellis1"
                 }
                 if (next == currentCloudModel) return
                 // Keep whatever URL the user typed for the previous model.
@@ -244,6 +248,7 @@ class SettingsFragment : Fragment() {
             executor.execute {
                 try {
                     val cm = when (cloudModelValue()) {
+                        "trellis1" -> HfSpaceApi.CloudModel.TRELLIS1
                         "trellis2" -> HfSpaceApi.CloudModel.TRELLIS2
                         "sf3d" -> HfSpaceApi.CloudModel.SF3D
                         "triposg" -> HfSpaceApi.CloudModel.TRIPOSG
@@ -277,6 +282,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun storedSpaceUrl(prefs: ModlyPrefs, model: String): String = when (model) {
+        "trellis1" -> prefs.trellis1SpaceUrl
         "trellis2" -> prefs.trellisSpaceUrl
         "sf3d" -> prefs.sf3dSpaceUrl
         "triposg" -> prefs.triposgSpaceUrl
@@ -285,6 +291,7 @@ class SettingsFragment : Fragment() {
 
     private fun saveSpaceUrlFor(prefs: ModlyPrefs, model: String, url: String) {
         when (model) {
+            "trellis1" -> prefs.trellis1SpaceUrl = url
             "trellis2" -> prefs.trellisSpaceUrl = url
             "sf3d" -> prefs.sf3dSpaceUrl = url
             "triposg" -> prefs.triposgSpaceUrl = url
@@ -295,10 +302,11 @@ class SettingsFragment : Fragment() {
     private fun cloudModelValue(): String =
         if (::cloudModelSpinner.isInitialized) {
             when (cloudModelSpinner.selectedItemPosition) {
-                1 -> "triposg"
-                2 -> "sf3d"
-                3 -> "hunyuan21"
-                else -> "trellis2"
+                0 -> "trellis2"
+                2 -> "triposg"
+                3 -> "sf3d"
+                4 -> "hunyuan21"
+                else -> "trellis1"
             }
         } else currentCloudModel
 

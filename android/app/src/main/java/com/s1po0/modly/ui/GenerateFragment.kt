@@ -59,6 +59,7 @@ class GenerateFragment : Fragment() {
     private lateinit var cloudModelSpinner: Spinner
     private lateinit var cloudModelSection: LinearLayout
     private lateinit var cloudModelHint: TextView
+    private lateinit var qualitySpinner: Spinner
     private lateinit var modelSpinner: Spinner
     private lateinit var modelHint: TextView
     private lateinit var paramsContainer: LinearLayout
@@ -112,6 +113,7 @@ class GenerateFragment : Fragment() {
         cloudModelSpinner = view.findViewById(R.id.gen_cloud_model_spinner)
         cloudModelSection = view.findViewById(R.id.gen_cloud_model_section)
         cloudModelHint = view.findViewById(R.id.gen_cloud_model_hint)
+        qualitySpinner = view.findViewById(R.id.gen_quality_spinner)
         modelSpinner = view.findViewById(R.id.gen_model_spinner)
         modelHint = view.findViewById(R.id.gen_model_hint)
         paramsContainer = view.findViewById(R.id.gen_params_container)
@@ -181,6 +183,19 @@ class GenerateFragment : Fragment() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
+        qualitySpinner.adapter = ArrayAdapter(
+            ctx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf("Normal — faster", "High — most detailed (slower)"),
+        )
+        qualitySpinner.setSelection(if (prefs.qualityMode == "normal") 0 else 1)
+        qualitySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                prefs.qualityMode = if (pos == 0) "normal" else "high"
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
         view.findViewById<View>(R.id.gen_btn_pick).setOnClickListener {
             try {
                 pickImageLauncher.launch("image/*")
@@ -218,6 +233,10 @@ class GenerateFragment : Fragment() {
             val pos = cloudModelPosition(prefs.cloudModel)
             if (cloudModelSpinner.selectedItemPosition != pos) {
                 cloudModelSpinner.setSelection(pos)
+            }
+            if (::qualitySpinner.isInitialized) {
+                val qPos = if (prefs.qualityMode == "normal") 0 else 1
+                if (qualitySpinner.selectedItemPosition != qPos) qualitySpinner.setSelection(qPos)
             }
             updateCloudModelHint(prefs)
             updateEngineHint(prefs.engine)
@@ -673,6 +692,8 @@ class GenerateFragment : Fragment() {
         CLOUD_MODEL_VALUES.indexOf(model).coerceAtLeast(0)
 
     private fun cloudModelDisplayName(model: String): String = when (model) {
+        "trellis2" -> "TRELLIS.2"
+        "trellis1" -> "TRELLIS"
         "triposg" -> "TripoSG"
         "sf3d" -> "SF3D"
         "hunyuan21" -> "Hunyuan3D 2.1"
@@ -686,17 +707,17 @@ class GenerateFragment : Fragment() {
             "triposg" -> "TripoSG — very detailed shape + texture. No setup needed: pick photo → Generate. تریپۆ SG: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
             "sf3d" -> "SF3D — colored, fast, less detail. No setup needed. SF3D بە ڕەنگەوە کار دەکات، هیچ دانانێک ناوێت."
             "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no color. No setup needed. هونیوان وردترین شێوە دەدات بەڵام بێ ڕەنگە."
-            else -> "TRELLIS.2 — strongest detail + color. No setup needed: pick photo → Generate. تریلیس: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
+            "trellis2" -> "TRELLIS.2 — strongest detail + color. No setup needed: pick photo → Generate. تریلیس٢ بەهێزترینە، هیچ دانانێک ناوێت."
+            else -> "TRELLIS — most detailed free model, closest to your photo. No setup needed (free server: about 1/day, then SF3D auto). تریلیس خۆڕاییە و وردترینە، هیچ دانانێک ناوێت."
         }
     }
 
     private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
         val token = "" // API/token removed from the app entirely: always anonymous
-        var model = prefs.cloudModel
-        // TRELLIS.2's and TripoSG's GPU jobs are refused for anonymous
-        // accounts (no token), so fall back silently to SF3D: colored, no
-        // needed. The app is always anonymous (no API/token anywhere).
-        if ((model == "trellis2" || model == "triposg") && token.isBlank()) model = "sf3d"
+        val model = prefs.cloudModel
+        // Always anonymous (no API/token anywhere). Each model first tries
+        // its own Space; doCloudGeneration falls through to the next free
+        // model automatically when a free limit is hit.
         doCloudGeneration(
             image, prefs,
             token = token,
@@ -714,21 +735,6 @@ class GenerateFragment : Fragment() {
         setGeneratingUI(true, "Cloud AI (${cloudModelDisplayName(model)}): وێنەکەت ئامادە دەکرێت…", 3)
         executor.execute {
             try {
-                val api = HfSpaceApi(
-                    when (model) {
-                        "trellis2" -> prefs.trellisSpaceUrl
-                        "sf3d" -> prefs.sf3dSpaceUrl
-                        "triposg" -> prefs.triposgSpaceUrl
-                        else -> prefs.hfSpaceUrl
-                    },
-                    token.ifBlank { null },
-                    when (model) {
-                        "trellis2" -> HfSpaceApi.CloudModel.TRELLIS2
-                        "sf3d" -> HfSpaceApi.CloudModel.SF3D
-                        "triposg" -> HfSpaceApi.CloudModel.TRIPOSG
-                        else -> HfSpaceApi.CloudModel.HUNYUAN21
-                    },
-                )
                 val uploadFile = Storage.uploadCopy(ctx, image)
                 val base = "cloud_hunyuan_${System.currentTimeMillis()}"
                 val outDir = File(Storage.meshesDir(ctx), "cloud").apply { mkdirs() }
@@ -736,24 +742,59 @@ class GenerateFragment : Fragment() {
                 val whiteDest = File(outDir, "${base}_white.glb")
                 val settings = HfSpaceApi.CloudSettings(
                     textured = textured,
-                    steps = 50,
+                    steps = if (prefs.qualityMode == "normal") 30 else 50,
                     guidanceScale = 5.0,
                     seed = (0..999999).random().toDouble(),
-                    octreeResolution = 384,
+                    octreeResolution = if (prefs.qualityMode == "normal") 320 else 384,
                     removeBackground = true,
                     numChunks = 8000,
                     randomizeSeed = true,
                 )
-                api.generate(
-                    image = uploadFile,
-                    settings = settings,
-                    isCancelled = { cancelled.get() },
-                    onProgress = { text, pct ->
-                        runOnView { setGeneratingUI(true, text, pct) }
-                    },
-                    destGlb = dest,
-                    destWhiteGlb = whiteDest,
-                )
+                // Each model first tries its own Space. If its free limit
+                // is hit, fall through to the next candidate automatically:
+                // TRELLIS.2/TripoSG -> TRELLIS (free) -> SF3D (colored).
+                val candidates: List<Pair<String, HfSpaceApi.CloudModel>> = when (model) {
+                    "trellis2" -> listOf(
+                        prefs.trellisSpaceUrl to HfSpaceApi.CloudModel.TRELLIS2,
+                        prefs.trellis1SpaceUrl to HfSpaceApi.CloudModel.TRELLIS1,
+                        prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D,
+                    )
+                    "triposg" -> listOf(
+                        prefs.triposgSpaceUrl to HfSpaceApi.CloudModel.TRIPOSG,
+                        prefs.trellis1SpaceUrl to HfSpaceApi.CloudModel.TRELLIS1,
+                        prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D,
+                    )
+                    "sf3d" -> listOf(prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D)
+                    "hunyuan21" -> listOf(prefs.hfSpaceUrl to HfSpaceApi.CloudModel.HUNYUAN21)
+                    else -> listOf(
+                        prefs.trellis1SpaceUrl to HfSpaceApi.CloudModel.TRELLIS1,
+                        prefs.sf3dSpaceUrl to HfSpaceApi.CloudModel.SF3D,
+                    )
+                }
+                var generated = false
+                for ((index, candidate) in candidates.withIndex()) {
+                    if (cancelled.get()) throw HfSpaceApi.CancelledByUser()
+                    try {
+                        HfSpaceApi(candidate.first, null, candidate.second).generate(
+                            image = uploadFile,
+                            settings = settings,
+                            isCancelled = { cancelled.get() },
+                            onProgress = { text, pct ->
+                                runOnView { setGeneratingUI(true, text, pct) }
+                            },
+                            destGlb = dest,
+                            destWhiteGlb = whiteDest,
+                        )
+                        generated = true
+                        break
+                    } catch (e: HfSpaceApi.CloudException) {
+                        if (index == candidates.lastIndex || cancelled.get()) throw e
+                        runOnView {
+                            setGeneratingUI(true, "${candidate.second} free limit — trying next model...", 20)
+                        }
+                    }
+                }
+                if (!generated) throw HfSpaceApi.CloudException("Generation failed.", HfSpaceApi.CloudException.Kind.SERVER)
                 // Source thumbnail for the Library, same as PC generations.
                 try {
                     val bmp = Storage.loadBitmapDownscaled(image, maxDim = 512)
@@ -888,9 +929,10 @@ class GenerateFragment : Fragment() {
         /** Upstream backend default (api/routers/generation.py model_id default). */
         private const val FALLBACK_MODEL_ID = "sf3d"
         private val ENGINE_VALUES = listOf("cloud", "pc", "relief")
-        private val CLOUD_MODEL_VALUES = listOf("trellis2", "triposg", "sf3d", "hunyuan21")
+        private val CLOUD_MODEL_VALUES = listOf("trellis2", "trellis1", "triposg", "sf3d", "hunyuan21")
         private val CLOUD_MODEL_LABELS = listOf(
             "TRELLIS.2 — strongest detail + color",
+            "TRELLIS — most detailed free (no setup needed)",
             "TripoSG — very detailed shape + texture",
             "SF3D — colored, fast (less detail)",
             "Hunyuan3D 2.1 — most detailed shape, no color",

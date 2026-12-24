@@ -86,6 +86,6 @@ class ModlyApplication : Application() {
     }
 
     private object BuildConfigVersion {
-        const val NAME = "0.1.14"
+        const val NAME = "0.1.16"
     }
 }

@@ -108,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO API, NO links (internet needed). Models: TRELLIS.2 = strongest detail + color; TripoSG = very detailed shape + texture; SF3D = colored, fast; Hunyuan3D = most detailed shape, no color. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO API, NO links (internet needed). Models: TRELLIS = most detailed free, closest to your photo; TripoSG = very detailed shape + texture; SF3D = colored, fast; Hunyuan3D = most detailed shape, no color. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
 
