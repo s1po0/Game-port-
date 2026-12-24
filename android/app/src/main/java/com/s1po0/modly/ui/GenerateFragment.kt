@@ -683,14 +683,10 @@ class GenerateFragment : Fragment() {
         if (!::cloudModelHint.isInitialized) return
         // No API/token anywhere in the app: generation is always anonymous.
         cloudModelHint.text = when (prefs.cloudModel) {
-            "triposg" -> "TripoSG — very detailed shape + texture. No setup needed: pick photo → Generate.
-تریپۆ SG: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
-            "sf3d" -> "SF3D — colored, fast, less detail. No setup needed.
-SF3D بە ڕەنگەوە کار دەکات، هیچ دانانێک ناوێت."
-            "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no color. No setup needed.
-هونیوان وردترین شێوە دەدات بەڵام بێ ڕەنگە."
-            else -> "TRELLIS.2 — strongest detail + color. No setup needed: pick photo → Generate.
-تریلیس: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
+            "triposg" -> "TripoSG — very detailed shape + texture. No setup needed: pick photo → Generate. تریپۆ SG: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
+            "sf3d" -> "SF3D — colored, fast, less detail. No setup needed. SF3D بە ڕەنگەوە کار دەکات، هیچ دانانێک ناوێت."
+            "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no color. No setup needed. هونیوان وردترین شێوە دەدات بەڵام بێ ڕەنگە."
+            else -> "TRELLIS.2 — strongest detail + color. No setup needed: pick photo → Generate. تریلیس: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
         }
     }
 
@@ -786,14 +782,9 @@ SF3D بە ڕەنگەوە کار دەکات، هیچ دانانێک ناوێت."
                         setGeneratingUI(false, "Cloud failed: ${e.message}")
                         val explanation = when (e.kind) {
                             HfSpaceApi.CloudException.Kind.QUOTA ->
-                                "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.
-دواتر هەوڵبدەرەوە.
-
-"
+                                "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە و لەگەڵ هەموو بەکارهێنەران هاوبەشە. دواتر هەوڵبدەرەوە."
                             HfSpaceApi.CloudException.Kind.AUTH ->
-                                "سێرڤەرەکە داواکارییەکەی ڕەتکردەوە. دواتر هەوڵبدەرەوە.
-
-"
+                                "سێرڤەرەکە داواکارییەکەی ڕەتکردەوە. دواتر هەوڵبدەرەوە."
                             HfSpaceApi.CloudException.Kind.NETWORK ->
                                 "کێشەی ئینتەرنێت هەیە. ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵبدە.\n\n"
                             else -> ""
