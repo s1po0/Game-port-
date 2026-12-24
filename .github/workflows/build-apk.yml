@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       issues: write
     steps:
       - name: Checkout
@@ -85,6 +85,20 @@ jobs:
           name: Modly-Android-APK
           path: output/Modly-Android-debug.apk
           if-no-files-found: error
+
+      - name: Publish APK to dist/ on this branch
+        run: |
+          mkdir -p dist
+          cp output/Modly-Android-debug.apk dist/Modly-Android-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/Modly-Android-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged, nothing to publish"
+            exit 0
+          fi
+          git commit -m "CI: publish Modly-Android-debug.apk (run ${{ github.run_id }})"
+          git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload build logs and test reports
         if: always()
