@@ -12,6 +12,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -60,11 +63,15 @@ jobs:
 
       - name: Unit tests (mesh IO / generators)
         working-directory: android
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-test.log"
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
 
       - name: Rename APK
         run: |
@@ -78,3 +85,26 @@ jobs:
           name: Modly-Android-APK
           path: output/Modly-Android-debug.apk
           if-no-files-found: error
+
+      - name: Upload build logs and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            gradle-test.log
+            gradle-build.log
+            android/app/build/reports/tests/**
+            android/app/build/test-results/**
+          if-no-files-found: warn
+
+      - name: Post failure log tail as a commit comment
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f gradle-test.log ] && [ ! -f gradle-build.log ]; then exit 0; fi
+          cat gradle-test.log gradle-build.log 2>/dev/null | tail -c 6000 \
+            | jq -Rs '{body: ("Build failed — last log lines:\n```\n" + . + "\n```")}' > /tmp/comment-body.json
+          gh api -X POST "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" --input /tmp/comment-body.json || true
