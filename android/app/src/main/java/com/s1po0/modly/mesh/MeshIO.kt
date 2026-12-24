@@ -603,7 +603,7 @@ object MeshIO {
         val json = buildString {
             append("{\"asset\":{\"version\":\"2.0\",\"generator\":\"Modly Android\"},")
             append("\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
-            append("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2,\"material\":0}]}]}")
+            append("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2,\"material\":0}]}]")
             append(",\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.72,0.62,0.95,1.0],\"metallicFactor\":0.0,\"roughnessFactor\":0.85}}]")
             append(",\"bufferViews\":[")
             append("{\"buffer\":0,\"byteOffset\":0,\"byteLength\":").append(posBytes.size).append(",\"target\":34962},")

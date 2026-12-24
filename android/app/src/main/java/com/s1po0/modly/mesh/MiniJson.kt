@@ -11,6 +11,7 @@ object MiniJson {
         p.skipWs()
         val v = p.value()
         p.skipWs()
+        require(p.i >= p.s.length) { "Trailing characters after JSON value at ${p.i}" }
         return v
     }
 

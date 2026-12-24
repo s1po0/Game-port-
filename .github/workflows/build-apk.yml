@@ -113,6 +113,16 @@ jobs:
             grep -n "^e: \|error:\|FAILED\|What went wrong\|AssertionError\|FAILURE:" /tmp/all.log | head -n 150 || true
             echo '```'
             echo
+            echo "## JUnit failures"
+            echo '```'
+            for f in android/app/build/test-results/testDebugUnitTest/*.xml; do
+              [ -f "$f" ] || continue
+              echo "== $f"
+              grep -o 'message="[^"]*"' "$f" | head -n 5 || true
+              sed -n '/<failure/,/<\/failure>/p' "$f" | head -n 40 || true
+            done
+            echo '```'
+            echo
             echo "## Log tail"
             echo '```'
             tail -c 3500 /tmp/all.log || true
