@@ -614,43 +614,29 @@ class GenerateFragment : Fragment() {
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
         engineHint.text = when (engine) {
-            "cloud" -> "DEFAULT · FREE · works right on this phone: your photo goes to Hugging Face's free Hunyuan3D GPU (needs internet + a free HF token from Settings — no payment, no card). Texture switch above = textured model."
+            "cloud" -> "DEFAULT · FREE · NO SETUP NEEDED: no token, no links — just pick a photo and press Generate (internet needed). Your photo goes to Hugging Face's free Hunyuan3D GPU. A free token in Settings is optional (more daily generations + textures).\nبێ هیچ ڕێکخستنێک: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
     }
 
     private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
-        val ctx = requireContext()
         val token = prefs.hfToken.trim()
-        if (token.isBlank()) {
-            AlertDialog.Builder(ctx)
-                .setTitle("Cloud AI needs a free Hugging Face token")
-                .setMessage(
-                    "The cloud engine uses Tencent Hunyuan3D on Hugging Face's GPU. " +
-                        "It is FREE: create a free account, then create a token (2 minutes, no card), " +
-                        "and paste it in Settings. Without a token we can only try the anonymous " +
-                        "geometry-only mode, which usually hits the daily GPU quota.\n\n" +
-                        "بۆ کوردی: تۆکنەکە خۆڕاییە و پارە نادەیت — تەنها بۆ ئەوەیە ژمارەی GPUـی خۆڕایی ڕۆژانەت بەکاردەهێنیت.",
-                )
-                .setPositiveButton("Add free token (Settings)") { _, _ ->
-                    (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
-                }
-                .setNegativeButton("Try without token (geometry only)") { _, _ ->
-                    doCloudGeneration(image, prefs, token = "", textured = false)
-                }
-                .setNeutralButton("Cancel", null)
-                .show()
-            return
-        }
-        doCloudGeneration(image, prefs, token = token, textured = textureSwitch.isChecked)
+        // No setup needed: with no token we just try the free anonymous
+        // geometry mode. The Settings token is optional — it only raises
+        // the daily quota and enables textures.
+        doCloudGeneration(
+            image, prefs,
+            token = token,
+            textured = token.isNotBlank() && textureSwitch.isChecked,
+        )
     }
 
     private fun doCloudGeneration(image: File, prefs: ModlyPrefs, token: String, textured: Boolean) {
         val ctx = requireContext()
         cancelled.set(false)
         currentJobId = null
-        setGeneratingUI(true, "Cloud: preparing photo…", 3)
+        setGeneratingUI(true, "Cloud AI: وێنەکەت ئامادە دەکرێت…", 3)
         executor.execute {
             try {
                 val api = HfSpaceApi(prefs.hfSpaceUrl, token.ifBlank { null })
@@ -693,7 +679,7 @@ class GenerateFragment : Fragment() {
                 } catch (_: Throwable) {
                 }
                 runOnView {
-                    setGeneratingUI(false, "Done — opening in 3D viewer")
+                    setGeneratingUI(false, "تەواو بوو! — Done, opening in 3D viewer")
                     ctx.startActivity(ViewerActivity.intent(ctx, dest))
                 }
             } catch (e: HfSpaceApi.CancelledByUser) {
@@ -707,15 +693,16 @@ class GenerateFragment : Fragment() {
                         setGeneratingUI(false, "Cloud failed: ${e.message}")
                         val explanation = when (e.kind) {
                             HfSpaceApi.CloudException.Kind.QUOTA ->
-                                "The free daily GPU quota for this Hugging Face account is used up. " +
-                                    "Wait until tomorrow, or create another free account/token. " +
-                                    "The token itself costs nothing.\n\n"
+                                "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە — بێ تۆکن سنوورەکە زۆر بچووکە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.\n" +
+                                    "دواتر هەوڵبدەرەوە. یان بۆ سنووری زیاتر لە Settings تۆکنێکی خۆڕایی دابنێ (ئارەزوومەندانەیە، پارە نییە).\n\n"
                             HfSpaceApi.CloudException.Kind.AUTH ->
-                                "Hugging Face rejected the token. Create a new free token in Settings → token page and paste it again.\n\n"
+                                "تۆکنەکە ڕەتکرایەوە. دەتوانیت بەبێ تۆکنیش هەوڵبدەیتەوە — یان لە Settings تۆکنێکی نوێ دابنێ.\n\n"
+                            HfSpaceApi.CloudException.Kind.NETWORK ->
+                                "کێشەی ئینتەرنێت هەیە. ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵبدە.\n\n"
                             else -> ""
                         }
                         AlertDialog.Builder(ctx)
-                            .setTitle("Cloud generation failed")
+                            .setTitle("هەڵە ڕوویدا — Cloud generation failed")
                             .setMessage(explanation + (e.message ?: "Unknown error"))
                             .setPositiveButton("Open Settings") { _, _ ->
                                 (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)

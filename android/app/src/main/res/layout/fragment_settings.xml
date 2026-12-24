@@ -99,7 +99,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:text="CLOUD AI — HUGGING FACE (FREE ACCOUNT)"
+            android:text="CLOUD AI — HUGGING FACE · NO SETUP NEEDED"
             android:textColor="@color/modly_accent_light"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -108,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="No PC? Generate with Tencent Hunyuan3D on Hugging Face's free GPU Space. You only need a FREE Hugging Face account + token (no card, no payment) — the token just tracks your small free daily GPU quota. Kurdish: تۆکنەکە خۆڕاییە، پارە نادەیت."
+            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO token, NO links (internet needed). Your photo is processed free on Hugging Face's Hunyuan3D GPU. The free token below is OPTIONAL — it only raises the daily limit and enables textures. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
 
