@@ -18,6 +18,7 @@ import com.s1po0.modly.ModlyPrefs
 import com.s1po0.modly.R
 import com.s1po0.modly.mesh.MeshGenerators
 import com.s1po0.modly.mesh.MeshIO
+import com.s1po0.modly.net.HfSpaceApi
 import com.s1po0.modly.net.ModlyApi
 import com.s1po0.modly.util.ImageOps
 import com.s1po0.modly.util.Storage
@@ -52,6 +53,8 @@ class GenerateFragment : Fragment() {
     // Views (bound in onViewCreated)
     private lateinit var imagePreview: ImageView
     private lateinit var imageName: TextView
+    private lateinit var engineSpinner: Spinner
+    private lateinit var engineHint: TextView
     private lateinit var modelSpinner: Spinner
     private lateinit var modelHint: TextView
     private lateinit var paramsContainer: LinearLayout
@@ -91,6 +94,8 @@ class GenerateFragment : Fragment() {
 
         imagePreview = view.findViewById(R.id.gen_image_preview)
         imageName = view.findViewById(R.id.gen_image_name)
+        engineSpinner = view.findViewById(R.id.gen_engine_spinner)
+        engineHint = view.findViewById(R.id.gen_engine_hint)
         modelSpinner = view.findViewById(R.id.gen_model_spinner)
         modelHint = view.findViewById(R.id.gen_model_hint)
         paramsContainer = view.findViewById(R.id.gen_params_container)
@@ -116,6 +121,31 @@ class GenerateFragment : Fragment() {
             ctx, android.R.layout.simple_spinner_dropdown_item, listOf("512", "1024", "2048"),
         )
         textureResSpinner.setSelection(1)
+
+        engineSpinner.adapter = ArrayAdapter(
+            ctx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                "PC backend — Modly AI on your computer GPU",
+                "Cloud — Hugging Face Hunyuan3D (free account)",
+                "On-device relief — offline (no AI)",
+            ),
+        )
+        val initialEngine = when {
+            prefs.engine == "cloud" || prefs.engine == "relief" -> prefs.engine
+            prefs.backendUrl.isBlank() && prefs.hfToken.isNotBlank() -> "cloud"
+            else -> "pc"
+        }
+        engineSpinner.setSelection(ENGINE_VALUES.indexOf(initialEngine).coerceAtLeast(0))
+        updateEngineHint(initialEngine)
+        engineSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                val value = ENGINE_VALUES.getOrNull(pos) ?: "pc"
+                prefs.engine = value
+                updateEngineHint(value)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
         view.findViewById<View>(R.id.gen_btn_pick).setOnClickListener {
             try {
@@ -431,6 +461,16 @@ class GenerateFragment : Fragment() {
             toastShort("Pick an image first")
             return
         }
+        when (engineValue()) {
+            "relief" -> {
+                startReliefDialog()
+                return
+            }
+            "cloud" -> {
+                startCloudGeneration(image, prefs)
+                return
+            }
+        }
         if (prefs.backendUrl.isBlank()) {
             AlertDialog.Builder(ctx)
                 .setTitle("PC backend not connected")
@@ -568,6 +608,135 @@ class GenerateFragment : Fragment() {
         setGeneratingUI(false, "Cancelling…")
     }
 
+
+    private fun engineValue(): String =
+        ENGINE_VALUES.getOrNull(if (::engineSpinner.isInitialized) engineSpinner.selectedItemPosition else 0) ?: "pc"
+
+    private fun updateEngineHint(engine: String) {
+        if (!::engineHint.isInitialized) return
+        engineHint.text = when (engine) {
+            "cloud" -> "Runs on Hugging Face's free GPU Space (Hunyuan3D). Needs internet + a free HF token from Settings (no payment). Texture switch above = textured model."
+            "relief" -> "Fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
+            else -> "Runs on your own PC with desktop Modly (free, unlimited). Needs the PC backend address in Settings. Model/Remesh options below apply."
+        }
+    }
+
+    private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
+        val ctx = requireContext()
+        val token = prefs.hfToken.trim()
+        if (token.isBlank()) {
+            AlertDialog.Builder(ctx)
+                .setTitle("Cloud AI needs a free Hugging Face token")
+                .setMessage(
+                    "The cloud engine uses Tencent Hunyuan3D on Hugging Face's GPU. " +
+                        "It is FREE: create a free account, then create a token (2 minutes, no card), " +
+                        "and paste it in Settings. Without a token we can only try the anonymous " +
+                        "geometry-only mode, which usually hits the daily GPU quota.\n\n" +
+                        "بۆ کوردی: تۆکنەکە خۆڕاییە و پارە نادەیت — تەنها بۆ ئەوەیە ژمارەی GPUـی خۆڕایی ڕۆژانەت بەکاردەهێنیت.",
+                )
+                .setPositiveButton("Add free token (Settings)") { _, _ ->
+                    (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
+                }
+                .setNegativeButton("Try without token (geometry only)") { _, _ ->
+                    doCloudGeneration(image, prefs, token = "", textured = false)
+                }
+                .setNeutralButton("Cancel", null)
+                .show()
+            return
+        }
+        doCloudGeneration(image, prefs, token = token, textured = textureSwitch.isChecked)
+    }
+
+    private fun doCloudGeneration(image: File, prefs: ModlyPrefs, token: String, textured: Boolean) {
+        val ctx = requireContext()
+        cancelled.set(false)
+        currentJobId = null
+        setGeneratingUI(true, "Cloud: preparing photo…", 3)
+        executor.execute {
+            try {
+                val api = HfSpaceApi(prefs.hfSpaceUrl, token.ifBlank { null })
+                val uploadFile = Storage.uploadCopy(ctx, image)
+                val base = "cloud_hunyuan_${System.currentTimeMillis()}"
+                val outDir = File(Storage.meshesDir(ctx), "cloud").apply { mkdirs() }
+                val dest = File(outDir, "$base.glb")
+                val whiteDest = File(outDir, "${base}_white.glb")
+                val settings = HfSpaceApi.CloudSettings(
+                    textured = textured,
+                    steps = 30,
+                    guidanceScale = 5.0,
+                    seed = (0..999999).random().toDouble(),
+                    octreeResolution = 256,
+                    removeBackground = true,
+                    numChunks = 8000,
+                    randomizeSeed = true,
+                )
+                api.generate(
+                    image = uploadFile,
+                    settings = settings,
+                    isCancelled = { cancelled.get() },
+                    onProgress = { text, pct ->
+                        runOnView { setGeneratingUI(true, text, pct) }
+                    },
+                    destGlb = dest,
+                    destWhiteGlb = whiteDest,
+                )
+                // Source thumbnail for the Library, same as PC generations.
+                try {
+                    val bmp = Storage.loadBitmapDownscaled(image, maxDim = 512)
+                    if (bmp != null) {
+                        Storage.saveBitmap(
+                            bmp,
+                            File(Storage.imagesDir(ctx), dest.nameWithoutExtension + ".jpg"),
+                            android.graphics.Bitmap.CompressFormat.JPEG,
+                        )
+                        bmp.recycle()
+                    }
+                } catch (_: Throwable) {
+                }
+                runOnView {
+                    setGeneratingUI(false, "Done — opening in 3D viewer")
+                    ctx.startActivity(ViewerActivity.intent(ctx, dest))
+                }
+            } catch (e: HfSpaceApi.CancelledByUser) {
+                runOnView {
+                    setGeneratingUI(false, "Cancelled")
+                    toastShort("Cloud generation cancelled")
+                }
+            } catch (e: HfSpaceApi.CloudException) {
+                if (!cancelled.get()) {
+                    runOnView {
+                        setGeneratingUI(false, "Cloud failed: ${e.message}")
+                        val explanation = when (e.kind) {
+                            HfSpaceApi.CloudException.Kind.QUOTA ->
+                                "The free daily GPU quota for this Hugging Face account is used up. " +
+                                    "Wait until tomorrow, or create another free account/token. " +
+                                    "The token itself costs nothing.\n\n"
+                            HfSpaceApi.CloudException.Kind.AUTH ->
+                                "Hugging Face rejected the token. Create a new free token in Settings → token page and paste it again.\n\n"
+                            else -> ""
+                        }
+                        AlertDialog.Builder(ctx)
+                            .setTitle("Cloud generation failed")
+                            .setMessage(explanation + (e.message ?: "Unknown error"))
+                            .setPositiveButton("Open Settings") { _, _ ->
+                                (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
+                            }
+                            .setNegativeButton("On-device relief") { _, _ -> startReliefDialog() }
+                            .setNeutralButton("Close", null)
+                            .show()
+                    }
+                }
+            } catch (e: Throwable) {
+                if (!cancelled.get()) {
+                    runOnView {
+                        setGeneratingUI(false, "Cloud failed: ${e.message}")
+                        toastShort("Cloud generation failed: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ relief
 
     private fun startReliefDialog() {
@@ -644,5 +813,6 @@ class GenerateFragment : Fragment() {
     companion object {
         /** Upstream backend default (api/routers/generation.py model_id default). */
         private const val FALLBACK_MODEL_ID = "sf3d"
+        private val ENGINE_VALUES = listOf("pc", "cloud", "relief")
     }
 }

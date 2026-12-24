@@ -84,6 +84,16 @@ format conversion, library, and an offline heightmap-relief generator.
 بە هۆکاری هەڵەکە و دوگمەی Copy/Share بۆ ناردنی تەواوی logـەکە بۆم. هەروەها
 **Settings → Last crash log** هەڵە کۆتاییەکە هەڵدەگرێت. تکایە logـەکە بنێرە بۆ ئەوەی هەڵەکە بە ڕاستی بدۆزرێتەوە و چاک بکرێت.
 
+### Cloud AI بەخۆڕایی (بێ PC) — v0.1.2
+
+ئەگەر PCـت نییە یان GPUـت نییە، لە پەڕەی Generateـدا **Engine → Cloud (Hugging Face)** هەڵبژێرە.
+ئەمە مۆدێڵی فەرمی Hunyuan3Dـی Tencent لەسەر GPUـی خۆڕایی Hugging Face بەکاردەهێنێت.
+پێویستە ئەکاونتی **خۆڕایی** Hugging Face و تۆکنێک دروست بکەیت (پارە نییە و کارتی بانکی ناوێت):
+**Settings → Get a free token** → تۆکنەکە بـپەیسـتە بکە → Save → Test cloud.
+تۆکنەکە تەنها سنووری ڕۆژانەی GPUـی خۆڕایی ئەکاونتەکەت بەکاردەهێنێت (نزیکەی چەند مۆدێڵێک لە ڕۆژێکدا).
+بەبێ تۆکن هەوڵێکی geometry-only دەکرێت بەڵام زۆرجار سنوورەکە تەواو دەبێت.
+PC backend هێشتا باشترین کوالیتی و بێسنوورە ئەگەر PCـت هەبێت.
+
 ## Offline (no PC needed)
 
 - **3D viewer** for `.glb`, `.gltf`, `.obj`, `.stl`, `.ply` — import from Files, or open the built-in sample torus-knot mesh.

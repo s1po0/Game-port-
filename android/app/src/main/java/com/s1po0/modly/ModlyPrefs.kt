@@ -32,6 +32,21 @@ class ModlyPrefs(context: Context) {
         get() = prefs.getString(KEY_CRASH_TIME, null)
         set(value) { prefs.edit().putString(KEY_CRASH_TIME, value).apply() }
 
+    /** Free Hugging Face token for the cloud Space (stored only on this device). */
+    var hfToken: String
+        get() = prefs.getString(KEY_HF_TOKEN, "").orEmpty()
+        set(value) { prefs.edit().putString(KEY_HF_TOKEN, value.trim()).apply() }
+
+    var hfSpaceUrl: String
+        get() = prefs.getString(KEY_HF_SPACE, "").orEmpty()
+            .ifBlank { "https://tencent-hunyuan3d-2-1.hf.space" }
+        set(value) { prefs.edit().putString(KEY_HF_SPACE, value.trim()).apply() }
+
+    /** Generate engine: "pc", "cloud" or "relief". */
+    var engine: String
+        get() = prefs.getString(KEY_ENGINE, "pc") ?: "pc"
+        set(value) { prefs.edit().putString(KEY_ENGINE, value).apply() }
+
     var lastRemesh: String
         get() = prefs.getString(KEY_REMESH, "quad") ?: "quad"
         set(value) { prefs.edit().putString(KEY_REMESH, value).apply() }
@@ -44,5 +59,8 @@ class ModlyPrefs(context: Context) {
         private const val KEY_REMESH = "last_remesh"
         private const val KEY_CRASH_SUMMARY = "last_crash_summary"
         private const val KEY_CRASH_TIME = "last_crash_time"
+        private const val KEY_HF_TOKEN = "hf_token"
+        private const val KEY_HF_SPACE = "hf_space_url"
+        private const val KEY_ENGINE = "generate_engine"
     }
 }

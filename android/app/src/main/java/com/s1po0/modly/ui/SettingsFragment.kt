@@ -18,6 +18,7 @@ import com.s1po0.modly.AppState
 import com.s1po0.modly.ModlyApplication
 import com.s1po0.modly.ModlyPrefs
 import com.s1po0.modly.R
+import com.s1po0.modly.net.HfSpaceApi
 import com.s1po0.modly.net.ModlyApi
 import com.s1po0.modly.util.Storage
 import java.util.concurrent.Executors
@@ -32,6 +33,9 @@ class SettingsFragment : Fragment() {
     private lateinit var storageInfo: TextView
     private lateinit var aboutText: TextView
     private lateinit var crashText: TextView
+    private lateinit var hfTokenEdit: EditText
+    private lateinit var hfSpaceEdit: EditText
+    private lateinit var hfResult: TextView
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -50,6 +54,11 @@ class SettingsFragment : Fragment() {
         testResult = view.findViewById(R.id.settings_test_result)
         storageInfo = view.findViewById(R.id.settings_storage_info)
         crashText = view.findViewById(R.id.settings_crash_text)
+        hfTokenEdit = view.findViewById(R.id.settings_hf_token)
+        hfSpaceEdit = view.findViewById(R.id.settings_hf_space)
+        hfResult = view.findViewById(R.id.settings_hf_result)
+        hfTokenEdit.setText(prefs.hfToken)
+        hfSpaceEdit.setText(prefs.hfSpaceUrl)
         aboutText = view.findViewById(R.id.settings_about_text)
 
         urlEdit.setText(prefs.backendUrl)
@@ -73,6 +82,8 @@ class SettingsFragment : Fragment() {
 
         view.findViewById<View>(R.id.settings_btn_save).setOnClickListener {
             prefs.backendUrl = urlEdit.text.toString()
+            prefs.hfToken = hfTokenEdit.text.toString().trim()
+            prefs.hfSpaceUrl = hfSpaceEdit.text.toString().trim()
             prefs.defaultCollection = collectionEdit.text.toString().ifBlank { "Default" }
             urlEdit.setText(prefs.backendUrl)
             collectionEdit.setText(prefs.defaultCollection)
@@ -146,6 +157,42 @@ class SettingsFragment : Fragment() {
             prefs.lastCrashTime = null
             refreshCrashInfo()
             ctx.toast("Crash log cleared")
+        }
+        view.findViewById<View>(R.id.settings_btn_hf_save).setOnClickListener {
+            prefs.hfToken = hfTokenEdit.text.toString().trim()
+            prefs.hfSpaceUrl = hfSpaceEdit.text.toString().trim()
+            hfSpaceEdit.setText(prefs.hfSpaceUrl)
+            hfResult.text = if (prefs.hfToken.isBlank()) {
+                "Saved (no token yet — cloud will try anonymous geometry-only mode)."
+            } else {
+                "Saved. In Generate, choose Engine = Cloud. Tap Test cloud to verify."
+            }
+            ctx.toast("Cloud settings saved")
+        }
+        view.findViewById<View>(R.id.settings_btn_hf_tokens).setOnClickListener {
+            openUrl("https://huggingface.co/settings/tokens")
+        }
+        view.findViewById<View>(R.id.settings_btn_hf_test).setOnClickListener {
+            val space = hfSpaceEdit.text.toString().trim().ifBlank { HfSpaceApi.DEFAULT_SPACE_URL }
+            val token = hfTokenEdit.text.toString().trim()
+            hfResult.text = "Testing cloud Space at $space … (it may take a minute to wake up)"
+            executor.execute {
+                try {
+                    val endpoints = HfSpaceApi(space, token.ifBlank { null }).probe()
+                    val ok = endpoints.contains("generation_all") || endpoints.contains("shape_generation")
+                    runOnView {
+                        hfResult.text = if (ok) {
+                            "✓ Cloud reachable. Endpoints: ${endpoints.joinToString(", ")}"
+                        } else {
+                            "Cloud answered but no generation endpoint found. Endpoints: ${endpoints.joinToString(", ")}"
+                        }
+                    }
+                } catch (e: Throwable) {
+                    runOnView {
+                        hfResult.text = "✗ Cloud test failed: ${e.message}\nCheck internet, or the Space may be asleep — try again in a minute."
+                    }
+                }
+            }
         }
         view.findViewById<View>(R.id.settings_btn_upstream).setOnClickListener {
             openUrl("https://github.com/lightningpixel/modly")
