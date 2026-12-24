@@ -674,10 +674,10 @@ class GenerateFragment : Fragment() {
                 val whiteDest = File(outDir, "${base}_white.glb")
                 val settings = HfSpaceApi.CloudSettings(
                     textured = textured,
-                    steps = 45,
+                    steps = 50,
                     guidanceScale = 5.0,
                     seed = (0..999999).random().toDouble(),
-                    octreeResolution = 320,
+                    octreeResolution = 384,
                     removeBackground = true,
                     numChunks = 8000,
                     randomizeSeed = true,
