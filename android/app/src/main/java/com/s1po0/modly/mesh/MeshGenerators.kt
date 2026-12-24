@@ -176,4 +176,111 @@ object MeshGenerators {
         }
         return MeshData(positions, indices.toIntArray(), colors)
     }
+
+    /**
+     * img2threejs-style procedural reconstruction (offline, no AI server):
+     * builds a colored solid from a photo in code — the subject silhouette
+     * (mask) extruded in depth, front surface height follows photo
+     * brightness, colours come from the photo pixels, and UVs map the whole
+     * photo so the caller can attach it as the GLB texture. The front view
+     * therefore matches the photo; sides/back are solid closure. Unlimited
+     * and instant on the phone itself.
+     */
+    fun proceduralPhotoMesh(
+        argb: IntArray,
+        width: Int,
+        height: Int,
+        mask: BooleanArray,
+        widthMm: Float = 100f,
+        depthMm: Float = 32f,
+    ): MeshData {
+        require(width >= 4 && height >= 4) { "Image too small" }
+        require(argb.size == width * height && mask.size == width * height) { "Pixel size mismatch" }
+        val w = widthMm
+        val h = widthMm * height.toFloat() / width.toFloat()
+        var lum = FloatArray(width * height)
+        for (i in lum.indices) {
+            val c = argb[i]
+            lum[i] = (0.299f * ((c shr 16) and 255) + 0.587f * ((c shr 8) and 255) + 0.114f * (c and 255)) / 255f
+        }
+        repeat(2) {
+            val src = lum; val dst = FloatArray(src.size)
+            for (y in 0 until height) for (x in 0 until width) {
+                var sum = 0f; var n = 0
+                for (dy in -1..1) for (dx in -1..1) {
+                    val nx = x + dx; val ny = y + dy
+                    if (nx in 0 until width && ny in 0 until height) { sum += src[ny * width + nx]; n++ }
+                }
+                dst[y * width + x] = sum / n
+            }
+            lum = dst
+        }
+        val count = width * height
+        val positions = FloatArray(count * 2 * 3)
+        val colors = FloatArray(count * 2 * 3)
+        val uvs = FloatArray(count * 2 * 2)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val i = y * width + x
+                val px = (x.toFloat() / (width - 1) - 0.5f) * w
+                val py = (0.5f - y.toFloat() / (height - 1)) * h
+                val z = depthMm * (0.30f + 0.70f * lum[i])
+                val c = argb[i]
+                val r = ((c shr 16) and 255) / 255f
+                val g = ((c shr 8) and 255) / 255f
+                val b = (c and 255) / 255f
+                val f = i * 3
+                positions[f] = px; positions[f + 1] = py; positions[f + 2] = z
+                colors[f] = r; colors[f + 1] = g; colors[f + 2] = b
+                val bk = (count + i) * 3
+                positions[bk] = px; positions[bk + 1] = py; positions[bk + 2] = 0f
+                colors[bk] = r * 0.55f; colors[bk + 1] = g * 0.55f; colors[bk + 2] = b * 0.55f
+                val u = x.toFloat() / (width - 1); val v = y.toFloat() / (height - 1)
+                val fu = i * 2; uvs[fu] = u; uvs[fu + 1] = v
+                val bu = (count + i) * 2; uvs[bu] = u; uvs[bu + 1] = v
+            }
+        }
+        val indices = ArrayList<Int>()
+        fun tri(a: Int, b: Int, c: Int) { indices.add(a); indices.add(b); indices.add(c) }
+        fun subj(x: Int, y: Int) = mask[y * width + x]
+        for (y in 0 until height - 1) {
+            for (x in 0 until width - 1) {
+                if (!(subj(x, y) && subj(x + 1, y) && subj(x, y + 1) && subj(x + 1, y + 1))) continue
+                val tl = y * width + x; val tr = tl + 1; val bl = tl + width; val br = bl + 1
+                tri(tl, bl, br); tri(tl, br, tr)
+                val btl = count + tl; val btr = count + tr; val bbl = count + bl; val bbr = count + br
+                tri(btl, bbr, bbl); tri(btl, btr, bbr)
+            }
+        }
+        fun wall(fa: Int, fb: Int) {
+            val ba = count + fa; val bb = count + fb
+            tri(fa, ba, bb); tri(fa, bb, fb)
+        }
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (!subj(x, y)) continue
+                val i = y * width + x
+                if ((y == 0 || !subj(x, y - 1)) && x + 1 < width && subj(x + 1, y)) wall(i, i + 1)
+                if ((y == height - 1 || !subj(x, y + 1)) && x + 1 < width && subj(x + 1, y)) wall(i + 1, i)
+                if ((x == 0 || !subj(x - 1, y)) && y + 1 < height && subj(x, y + 1)) wall(i + width, i)
+                if ((x == width - 1 || !subj(x + 1, y)) && y + 1 < height && subj(x, y + 1)) wall(i, i + width)
+            }
+        }
+        val idx = indices.toIntArray()
+        var volume = 0.0
+        var t = 0
+        while (t < idx.size) {
+            val a = idx[t] * 3; val b = idx[t + 1] * 3; val c = idx[t + 2] * 3
+            val ax = positions[a].toDouble(); val ay = positions[a + 1].toDouble(); val az = positions[a + 2].toDouble()
+            val bx = positions[b].toDouble(); val by = positions[b + 1].toDouble(); val bz = positions[b + 2].toDouble()
+            val cx = positions[c].toDouble(); val cy = positions[c + 1].toDouble(); val cz = positions[c + 2].toDouble()
+            volume += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)
+            t += 3
+        }
+        if (volume < 0.0) {
+            var k = 0
+            while (k < idx.size) { val tmp = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = tmp; k += 3 }
+        }
+        return MeshData(positions, idx, colors, uvs)
+    }
 }

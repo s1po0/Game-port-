@@ -133,4 +133,25 @@ class MeshPipelineTest {
         assertEquals(3f / 7f, loaded.uvs!![3], 0.001f)
         assertTrue(texBytes.contentEquals(loaded.textureImage!!))
     }
+
+    @Test
+    fun proceduralPhotoMeshBuildsColoredSolid() {
+        val w = 12; val h = 10
+        val argb = IntArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            (255 shl 24) or ((x * 20) shl 16) or ((y * 25) shl 8) or 128
+        }
+        val mask = BooleanArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            x in 3..8 && y in 2..7
+        }
+        val mesh = MeshGenerators.proceduralPhotoMesh(argb, w, h, mask, 100f, 30f)
+        assertTrue(mesh.vertexCount > 0)
+        assertTrue(mesh.triangleCount > 0)
+        assertTrue(mesh.colors != null)
+        assertTrue(mesh.uvs != null)
+        assertTrue(mesh.indices.all { it in 0 until mesh.vertexCount })
+        assertTrue(mesh.bounds.sizeX > 0f)
+        assertTrue(mesh.bounds.sizeZ > 0f)
+    }
 }

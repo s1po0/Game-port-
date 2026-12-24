@@ -1,5 +1,6 @@
 package com.s1po0.modly.ui
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +18,7 @@ import com.s1po0.modly.AppState
 import com.s1po0.modly.MainActivity
 import com.s1po0.modly.ModlyPrefs
 import com.s1po0.modly.R
+import com.s1po0.modly.mesh.MeshData
 import com.s1po0.modly.mesh.MeshGenerators
 import com.s1po0.modly.mesh.MeshIO
 import com.s1po0.modly.net.HfSpaceApi
@@ -24,6 +26,7 @@ import com.s1po0.modly.net.ModlyApi
 import com.s1po0.modly.util.ImageOps
 import com.s1po0.modly.util.Storage
 import com.s1po0.modly.viewer.ViewerActivity
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -147,10 +150,11 @@ class GenerateFragment : Fragment() {
                 "Cloud — Hugging Face AI · FREE · works on this phone (default)",
                 "PC backend — your computer GPU · FREE (needs PC)",
                 "On-device relief — offline · FREE (no AI)",
+                "Procedural 3D — offline from photo · FREE, unlimited (colored)",
             ),
         )
         val initialEngine = when (prefs.engine) {
-            "pc", "relief", "cloud" -> prefs.engine
+            "pc", "relief", "cloud", "procedural" -> prefs.engine
             else -> "cloud"
         }
         engineSpinner.setSelection(ENGINE_VALUES.indexOf(initialEngine).coerceAtLeast(0))
@@ -529,6 +533,10 @@ class GenerateFragment : Fragment() {
                 startReliefDialog()
                 return
             }
+            "procedural" -> {
+                startProceduralGeneration(image, prefs)
+                return
+            }
             "cloud" -> {
                 startCloudGeneration(image, prefs)
                 return
@@ -684,6 +692,7 @@ class GenerateFragment : Fragment() {
         engineHint.text = when (engine) {
             "cloud" -> "DEFAULT · FREE · pick a photo, choose a cloud model BELOW, then press Generate (internet needed)."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
+            "procedural" -> "OFFLINE · unlimited: builds a colored 3D model in code from your photo (silhouette + photo texture). No internet, no server."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
     }
@@ -866,6 +875,123 @@ class GenerateFragment : Fragment() {
 
     // ------------------------------------------------------------------ relief
 
+    // ------------------------------------------------------------- procedural
+
+    private fun scaledToMax(bmp: Bitmap, maxDim: Int): Bitmap {
+        val longest = maxOf(bmp.width, bmp.height)
+        if (longest <= maxDim) return bmp
+        val s = maxDim.toFloat() / longest.toFloat()
+        return Bitmap.createScaledBitmap(
+            bmp,
+            (bmp.width * s).toInt().coerceAtLeast(2),
+            (bmp.height * s).toInt().coerceAtLeast(2),
+            true,
+        )
+    }
+
+    /** Subject mask: alpha if the photo has one, else corner-colour flood fill. */
+    private fun subjectMask(bmp: Bitmap): BooleanArray {
+        val w = bmp.width; val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        var transparent = 0
+        for (c in px) if (((c ushr 24) and 255) < 128) transparent++
+        if (transparent > px.size / 20) {
+            return BooleanArray(px.size) { (((px[it] ushr 24) and 255) > 40) }
+        }
+        var sr = 0L; var sg = 0L; var sb = 0L; var sn = 0L
+        fun addCorner(cx: Int, cy: Int) {
+            for (dy in 0 until 4) for (dx in 0 until 4) {
+                val x = cx + dx; val y = cy + dy
+                if (x in 0 until w && y in 0 until h) {
+                    val c = px[y * w + x]
+                    sr += (c shr 16) and 255; sg += (c shr 8) and 255; sb += c and 255; sn++
+                }
+            }
+        }
+        addCorner(0, 0); addCorner(w - 4, 0); addCorner(0, h - 4); addCorner(w - 4, h - 4)
+        val br = (sr / sn).toInt(); val bgc = (sg / sn).toInt(); val bb = (sb / sn).toInt()
+        val bg = BooleanArray(px.size)
+        val q = IntArray(px.size)
+        var head = 0; var tail = 0
+        fun visit(i: Int) {
+            if (bg[i]) return
+            val c = px[i]
+            val dr = ((c shr 16) and 255) - br; val dg = ((c shr 8) and 255) - bgc; val db = (c and 255) - bb
+            if (dr * dr + dg * dg + db * db < 48 * 48) { bg[i] = true; q[tail++] = i }
+        }
+        for (x in 0 until w) { visit(x); visit((h - 1) * w + x) }
+        for (y in 0 until h) { visit(y * w); visit(y * w + w - 1) }
+        while (head < tail) {
+            val i = q[head++]; val x = i % w; val y = i / w
+            if (x > 0) visit(i - 1)
+            if (x < w - 1) visit(i + 1)
+            if (y > 0) visit(i - w)
+            if (y < h - 1) visit(i + w)
+        }
+        val mask = BooleanArray(px.size) { !bg[it] }
+        val fg = mask.count { it }
+        if (fg < px.size / 20 || fg > px.size * 98 / 100) return BooleanArray(px.size) { true }
+        return mask
+    }
+
+    private fun startProceduralGeneration(image: File, prefs: ModlyPrefs) {
+        val ctx = requireContext()
+        cancelled.set(false)
+        setGeneratingUI(true, "Procedural 3D: building from photo (offline)…", 20)
+        executor.execute {
+            try {
+                val high = prefs.qualityMode != "normal"
+                val src = Storage.loadBitmapDownscaled(image, 1024)
+                    ?: throw IllegalStateException("Could not decode image")
+                val grid = scaledToMax(src, if (high) 176 else 128)
+                val mask = subjectMask(grid)
+                val w = grid.width; val h = grid.height
+                val argb = IntArray(w * h)
+                grid.getPixels(argb, 0, w, 0, 0, w, h)
+                val baseMesh = MeshGenerators.proceduralPhotoMesh(
+                    argb, w, h, mask, 100f, if (high) 34f else 24f,
+                )
+                val texBmp = scaledToMax(src, 512)
+                val bos = ByteArrayOutputStream()
+                texBmp.compress(Bitmap.CompressFormat.PNG, 90, bos)
+                val mesh = MeshData(
+                    baseMesh.positions, baseMesh.indices,
+                    baseMesh.colors, baseMesh.uvs, bos.toByteArray(),
+                )
+                val outDir = File(Storage.meshesDir(ctx), "cloud").apply { mkdirs() }
+                val dest = File(outDir, "procedural_${System.currentTimeMillis()}.glb")
+                dest.writeBytes(MeshIO.writeGlb(mesh))
+                try {
+                    val thumbBmp = Storage.loadBitmapDownscaled(image, maxDim = 512)
+                    if (thumbBmp != null) {
+                        Storage.saveBitmap(
+                            thumbBmp,
+                            File(Storage.imagesDir(ctx), dest.nameWithoutExtension + ".jpg"),
+                            Bitmap.CompressFormat.JPEG,
+                        )
+                        thumbBmp.recycle()
+                    }
+                } catch (_: Throwable) {
+                }
+                if (grid !== src) grid.recycle()
+                if (texBmp !== src && texBmp !== grid) texBmp.recycle()
+                src.recycle()
+                runOnView {
+                    setGeneratingUI(false, "تەواو بوو! — Done, opening in 3D viewer")
+                    ctx.startActivity(ViewerActivity.intent(ctx, dest))
+                }
+            } catch (e: Throwable) {
+                if (!cancelled.get()) {
+                    runOnView {
+                        setGeneratingUI(false, "Procedural failed: ${e.message}")
+                        toastShort("Procedural failed: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
+
     private fun startReliefDialog() {
         val ctx = requireContext()
         val image = AppState.selectedImageFile
@@ -940,7 +1066,7 @@ class GenerateFragment : Fragment() {
     companion object {
         /** Upstream backend default (api/routers/generation.py model_id default). */
         private const val FALLBACK_MODEL_ID = "sf3d"
-        private val ENGINE_VALUES = listOf("cloud", "pc", "relief")
+        private val ENGINE_VALUES = listOf("cloud", "pc", "relief", "procedural")
         private val CLOUD_MODEL_VALUES = listOf("trellis2", "trellis1", "triposg", "sf3d", "hunyuan21")
         private val CLOUD_MODEL_LABELS = listOf(
             "TRELLIS.2 — strongest detail + color",
