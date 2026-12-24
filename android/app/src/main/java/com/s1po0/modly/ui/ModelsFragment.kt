@@ -243,8 +243,8 @@ class ModelsFragment : Fragment() {
             box.addView(card)
         }
         val foot = TextView(ctx).apply {
-            text = "Install these in desktop Modly on your PC (Models → Install from GitHub, then download the weights). " +
-                "They run on your PC GPU; this app sends photos to them over your LAN."
+            text = "Every model here is FREE — this app has no paid APIs. The Cloud Hunyuan3D 2.1 (top, default) runs on Hugging Face's free GPU and works right on your phone. " +
+                "The others install in desktop Modly on your PC (Models → Install from GitHub, then download the weights), run on your PC GPU, and this app sends photos to them over your LAN."
             textSize = 12f
             setTextColor(resources.getColor(R.color.modly_text_dim, null))
             setPadding(0, 8, 0, 24)
@@ -263,32 +263,37 @@ class ModelsFragment : Fragment() {
     companion object {
         private val OFFICIAL = listOf(
             Triple(
-                "SF3D (built-in default)",
+                "Hunyuan3D 2.1 — Cloud · FREE · works on this phone (default)",
+                "Tencent Hunyuan3D 2.1 on Hugging Face's free GPU Space — the default engine. Pick a photo in Generate and it runs right on your phone (internet + free HF token needed, no payment).",
+                "https://huggingface.co/spaces/tencent/Hunyuan3D-2.1",
+            ),
+            Triple(
+                "SF3D (built-in default) · FREE",
                 "Fast image-to-3D model shipped with Modly. In the desktop app it is the default model_id.",
                 "https://github.com/lightningpixel/modly",
             ),
             Triple(
-                "Hunyuan3D 2 Mini",
+                "Hunyuan3D 2 Mini · FREE",
                 "Tencent Hunyuan3D 2 Mini — image to 3D mesh, runs on a desktop GPU.",
                 "https://github.com/lightningpixel/modly-hunyuan3d-mini-extension",
             ),
             Triple(
-                "Hunyuan3D 2 Mini Turbo",
+                "Hunyuan3D 2 Mini Turbo · FREE",
                 "Faster Turbo variant of Hunyuan3D 2 Mini.",
                 "https://github.com/lightningpixel/modly-hunyuan3d-mini-turbo-extension",
             ),
             Triple(
-                "Hunyuan3D 2 Mini Fast",
+                "Hunyuan3D 2 Mini Fast · FREE",
                 "Fastest Mini variant for quick previews.",
                 "https://github.com/lightningpixel/modly-hunyuan3d-mini-fast-extension",
             ),
             Triple(
-                "TripoSG",
+                "TripoSG · FREE",
                 "TripoSG image-to-3D generation extension.",
                 "https://github.com/lightningpixel/modly-triposg-extension",
             ),
             Triple(
-                "Trellis2 GGUF",
+                "Trellis2 GGUF · FREE",
                 "TRELLIS.2 via GGUF weights.",
                 "https://github.com/lightningpixel/modly-trellis2-gguf-extension",
             ),

@@ -42,9 +42,9 @@ class ModlyPrefs(context: Context) {
             .ifBlank { "https://tencent-hunyuan3d-2-1.hf.space" }
         set(value) { prefs.edit().putString(KEY_HF_SPACE, value.trim()).apply() }
 
-    /** Generate engine: "pc", "cloud" or "relief". */
+    /** Generate engine: "cloud" (default — free, works on the phone), "pc" or "relief". */
     var engine: String
-        get() = prefs.getString(KEY_ENGINE, "pc") ?: "pc"
+        get() = prefs.getString(KEY_ENGINE, "cloud") ?: "cloud"
         set(value) { prefs.edit().putString(KEY_ENGINE, value).apply() }
 
     var lastRemesh: String

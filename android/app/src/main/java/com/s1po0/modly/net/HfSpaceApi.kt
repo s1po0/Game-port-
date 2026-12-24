@@ -3,6 +3,7 @@ package com.s1po0.modly.net
 import com.s1po0.modly.mesh.MiniJson
 import com.s1po0.modly.mesh.jsonArr
 import com.s1po0.modly.mesh.jsonBool
+import com.s1po0.modly.mesh.jsonDouble
 import com.s1po0.modly.mesh.jsonInt
 import com.s1po0.modly.mesh.jsonObj
 import com.s1po0.modly.mesh.jsonString

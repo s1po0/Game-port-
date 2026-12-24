@@ -126,21 +126,20 @@ class GenerateFragment : Fragment() {
             ctx,
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
-                "PC backend — Modly AI on your computer GPU",
-                "Cloud — Hugging Face Hunyuan3D (free account)",
-                "On-device relief — offline (no AI)",
+                "Cloud — Hugging Face Hunyuan3D · FREE · works on this phone (default)",
+                "PC backend — your computer GPU · FREE (needs PC)",
+                "On-device relief — offline · FREE (no AI)",
             ),
         )
-        val initialEngine = when {
-            prefs.engine == "cloud" || prefs.engine == "relief" -> prefs.engine
-            prefs.backendUrl.isBlank() && prefs.hfToken.isNotBlank() -> "cloud"
-            else -> "pc"
+        val initialEngine = when (prefs.engine) {
+            "pc", "relief", "cloud" -> prefs.engine
+            else -> "cloud"
         }
         engineSpinner.setSelection(ENGINE_VALUES.indexOf(initialEngine).coerceAtLeast(0))
         updateEngineHint(initialEngine)
         engineSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                val value = ENGINE_VALUES.getOrNull(pos) ?: "pc"
+                val value = ENGINE_VALUES.getOrNull(pos) ?: "cloud"
                 prefs.engine = value
                 updateEngineHint(value)
             }
@@ -610,14 +609,14 @@ class GenerateFragment : Fragment() {
 
 
     private fun engineValue(): String =
-        ENGINE_VALUES.getOrNull(if (::engineSpinner.isInitialized) engineSpinner.selectedItemPosition else 0) ?: "pc"
+        ENGINE_VALUES.getOrNull(if (::engineSpinner.isInitialized) engineSpinner.selectedItemPosition else 0) ?: "cloud"
 
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
         engineHint.text = when (engine) {
-            "cloud" -> "Runs on Hugging Face's free GPU Space (Hunyuan3D). Needs internet + a free HF token from Settings (no payment). Texture switch above = textured model."
-            "relief" -> "Fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
-            else -> "Runs on your own PC with desktop Modly (free, unlimited). Needs the PC backend address in Settings. Model/Remesh options below apply."
+            "cloud" -> "DEFAULT · FREE · works right on this phone: your photo goes to Hugging Face's free Hunyuan3D GPU (needs internet + a free HF token from Settings — no payment, no card). Texture switch above = textured model."
+            "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
+            else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
     }
 
@@ -813,6 +812,6 @@ class GenerateFragment : Fragment() {
     companion object {
         /** Upstream backend default (api/routers/generation.py model_id default). */
         private const val FALLBACK_MODEL_ID = "sf3d"
-        private val ENGINE_VALUES = listOf("pc", "cloud", "relief")
+        private val ENGINE_VALUES = listOf("cloud", "pc", "relief")
     }
 }
