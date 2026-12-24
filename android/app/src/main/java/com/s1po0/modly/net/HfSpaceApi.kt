@@ -36,7 +36,7 @@ class HfSpaceApi(
     private val token: String?,
     private val model: CloudModel = CloudModel.HUNYUAN21,
 ) {
-    enum class CloudModel { HUNYUAN21, TRELLIS2, SF3D }
+    enum class CloudModel { HUNYUAN21, TRELLIS2, SF3D, TRIPOSG }
     val root: String = spaceUrlRaw.trim().trimEnd('/')
 
     class CancelledByUser : IOException("Cancelled by user")
@@ -178,6 +178,9 @@ class HfSpaceApi(
         if (model == CloudModel.SF3D) {
             return generateSf3d(image, deps, compTypes, isCancelled, onProgress, destGlb)
         }
+        if (model == CloudModel.TRIPOSG) {
+            return generateTripoSg(image, deps, compTypes, isCancelled, onProgress, destGlb)
+        }
         val apiName = if (settings.textured) "generation_all" else "shape_generation"
         val fnIndex = deps.indexOfFirst { it["api_name"].jsonString() == apiName }
         if (fnIndex < 0) {
@@ -305,6 +308,54 @@ class HfSpaceApi(
         val ref = pickFile(output.getOrNull(4))
             ?: output.firstNotNullOfOrNull { pickFile(it) }
             ?: throw CloudException("SF3D finished but returned no mesh.", CloudException.Kind.SERVER)
+        onProgress("Downloading the 3D model…", 90)
+        downloadFile(ref, destGlb)
+        return destGlb
+    }
+
+    /**
+     * TripoSG's official Space runs its full shape+texture pipeline through
+     * the Examples event (run_full): one image input, three outputs
+     * (segmentation preview, shape GLB, textured GLB).
+     */
+    private fun findTripoSgFn(deps: List<Map<String, Any?>>, compTypes: Map<Int, String>): Int {
+        fun inputIds(dep: Map<String, Any?>): List<Int> =
+            dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        fun outputCount(dep: Map<String, Any?>): Int =
+            dep["outputs"].jsonArr()?.size ?: 0
+        val best = deps.indices.firstOrNull { i ->
+            val ids = inputIds(deps[i])
+            outputCount(deps[i]) >= 3 && ids.firstOrNull()?.let { compTypes[it] == "image" } == true
+        } ?: -1
+        if (best < 0) {
+            throw CloudException("This Space has no TripoSG generation endpoint. Its API may have changed.", CloudException.Kind.SERVER)
+        }
+        return best
+    }
+
+    private fun generateTripoSg(
+        image: File,
+        deps: List<Map<String, Any?>>,
+        compTypes: Map<Int, String>,
+        isCancelled: () -> Boolean,
+        onProgress: (String, Int) -> Unit,
+        destGlb: File,
+    ): File {
+        val fnIndex = findTripoSgFn(deps, compTypes)
+        val dep = deps[fnIndex]
+        val inputIds = dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        onProgress("Uploading photo…", 8)
+        val uploadedPath = upload(image)
+        val fileJson = fileJsonFor(uploadedPath)
+        val session = UUID.randomUUID().toString().replace("-", "").substring(0, 11)
+        onProgress("TripoSG: generating detailed shape + texture (can take a few minutes)…", 15)
+        val dataJson = buildJoinData(listOf(fileJson), inputIds, compTypes)
+        val output = queueAndWait(fnIndex, dep, dataJson, session, isCancelled, onProgress)
+        // Outputs: [segmentation preview, shape GLB, textured GLB]
+        val ref = pickFile(output.getOrNull(2))
+            ?: pickFile(output.getOrNull(1))
+            ?: output.lastOrNull()?.let { pickFile(it) }
+            ?: throw CloudException("TripoSG finished but returned no mesh.", CloudException.Kind.SERVER)
         onProgress("Downloading the 3D model…", 90)
         downloadFile(ref, destGlb)
         return destGlb

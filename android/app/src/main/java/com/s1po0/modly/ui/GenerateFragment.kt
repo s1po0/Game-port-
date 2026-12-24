@@ -624,7 +624,7 @@ class GenerateFragment : Fragment() {
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
         engineHint.text = when (engine) {
-            "cloud" -> "DEFAULT · FREE · pick a photo and press Generate (internet needed). Models (Settings): TRELLIS.2 = best quality WITH color (free token); SF3D = colored, no token needed; Hunyuan3D = no token (geometry only). With no token, TRELLIS.2 automatically uses SF3D so you still get color.\nبێ تۆکن SF3D بە ڕەنگەوە کار دەکات."
+            "cloud" -> "DEFAULT · FREE · pick a photo and press Generate (internet needed). Models (Settings): TRELLIS.2 = strongest (best detail + color, free token); TripoSG = very detailed shape + texture (free token); SF3D = colored, no token (less detail); Hunyuan3D = most detailed shape, no token (no color). With no token, TRELLIS.2 automatically uses SF3D so you still get color.\nبێ تۆکن SF3D بە ڕەنگەوە کار دەکات."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
@@ -658,12 +658,14 @@ class GenerateFragment : Fragment() {
                     when (model) {
                         "trellis2" -> prefs.trellisSpaceUrl
                         "sf3d" -> prefs.sf3dSpaceUrl
+                        "triposg" -> prefs.triposgSpaceUrl
                         else -> prefs.hfSpaceUrl
                     },
                     token.ifBlank { null },
                     when (model) {
                         "trellis2" -> HfSpaceApi.CloudModel.TRELLIS2
                         "sf3d" -> HfSpaceApi.CloudModel.SF3D
+                        "triposg" -> HfSpaceApi.CloudModel.TRIPOSG
                         else -> HfSpaceApi.CloudModel.HUNYUAN21
                     },
                 )
@@ -722,7 +724,7 @@ class GenerateFragment : Fragment() {
                             HfSpaceApi.CloudException.Kind.QUOTA ->
                                 "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە — بێ تۆکن سنوورەکە زۆر بچووکە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.\n" +
                                     "دواتر هەوڵبدەرەوە. یان بۆ سنووری زیاتر لە Settings تۆکنێکی خۆڕایی دابنێ (ئارەزوومەندانەیە، پارە نییە)." +
-                                    (if (model == "trellis2") "\nTRELLIS.2 تۆکنی خۆڕایی پێویستە — یان بگەڕێوە بۆ Hunyuan3D لە Settings کە بێ تۆکن کار دەکات." else "") + "\n\n"
+                                    (if (model == "trellis2" || model == "triposg") "\nTRELLIS.2/TripoSG تۆکنی خۆڕایی پێویستە — بەبێ تۆکن SF3D بە ڕەنگەوە کار دەکات (خۆکار)، یان Hunyuan3D بۆ وردەکاری." else "") + "\n\n"
                             HfSpaceApi.CloudException.Kind.AUTH ->
                                 "تۆکنەکە ڕەتکرایەوە. دەتوانیت بەبێ تۆکنیش هەوڵبدەیتەوە — یان لە Settings تۆکنێکی نوێ دابنێ.\n\n"
                             HfSpaceApi.CloudException.Kind.NETWORK ->

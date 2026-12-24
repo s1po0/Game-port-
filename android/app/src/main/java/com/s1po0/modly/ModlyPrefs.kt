@@ -57,11 +57,17 @@ class ModlyPrefs(context: Context) {
             .ifBlank { "https://stabilityai-stable-fast-3d.hf.space" }
         set(value) { prefs.edit().putString(KEY_SF3D_SPACE, value.trim()).apply() }
 
+    var triposgSpaceUrl: String
+        get() = prefs.getString(KEY_TRIPOSG_SPACE, "").orEmpty()
+            .ifBlank { "https://vast-ai-triposg.hf.space" }
+        set(value) { prefs.edit().putString(KEY_TRIPOSG_SPACE, value.trim()).apply() }
+
     /** Space URL for the currently selected cloud model. */
     val effectiveCloudSpaceUrl: String
         get() = when (cloudModel) {
             "trellis2" -> trellisSpaceUrl
             "sf3d" -> sf3dSpaceUrl
+            "triposg" -> triposgSpaceUrl
             else -> hfSpaceUrl
         }
 
@@ -88,5 +94,6 @@ class ModlyPrefs(context: Context) {
         private const val KEY_CLOUD_MODEL = "cloud_model"
         private const val KEY_TRELLIS_SPACE = "trellis_space_url"
         private const val KEY_SF3D_SPACE = "sf3d_space_url"
+        private const val KEY_TRIPOSG_SPACE = "triposg_space_url"
     }
 }

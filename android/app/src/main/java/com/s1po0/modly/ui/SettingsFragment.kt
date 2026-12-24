@@ -80,6 +80,7 @@ class SettingsFragment : Fragment() {
         currentCloudModel = when (prefs.cloudModel) {
             "sf3d" -> "sf3d"
             "hunyuan21" -> "hunyuan21"
+            "triposg" -> "triposg"
             else -> "trellis2"
         }
         hfSpaceEdit.setText(storedSpaceUrl(prefs, currentCloudModel))
@@ -88,14 +89,16 @@ class SettingsFragment : Fragment() {
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
                 "TRELLIS.2 — strongest (best detail + color, free token)",
+                "TripoSG — very detailed shape + texture (free token)",
                 "SF3D — colored, no token (less detail)",
                 "Hunyuan3D 2.1 — most detailed shape, no color (no token)",
             ),
         )
         cloudModelSpinner.setSelection(
             when (currentCloudModel) {
-                "sf3d" -> 1
-                "hunyuan21" -> 2
+                "triposg" -> 1
+                "sf3d" -> 2
+                "hunyuan21" -> 3
                 else -> 0
             },
         )
@@ -103,8 +106,9 @@ class SettingsFragment : Fragment() {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 if (!cloudModelReady) return
                 val next = when (pos) {
-                    1 -> "sf3d"
-                    2 -> "hunyuan21"
+                    1 -> "triposg"
+                    2 -> "sf3d"
+                    3 -> "hunyuan21"
                     else -> "trellis2"
                 }
                 if (next == currentCloudModel) return
@@ -242,6 +246,7 @@ class SettingsFragment : Fragment() {
                     val cm = when (cloudModelValue()) {
                         "trellis2" -> HfSpaceApi.CloudModel.TRELLIS2
                         "sf3d" -> HfSpaceApi.CloudModel.SF3D
+                        "triposg" -> HfSpaceApi.CloudModel.TRIPOSG
                         else -> HfSpaceApi.CloudModel.HUNYUAN21
                     }
                     val endpoints = HfSpaceApi(space, token.ifBlank { null }, cm).probe()
@@ -274,6 +279,7 @@ class SettingsFragment : Fragment() {
     private fun storedSpaceUrl(prefs: ModlyPrefs, model: String): String = when (model) {
         "trellis2" -> prefs.trellisSpaceUrl
         "sf3d" -> prefs.sf3dSpaceUrl
+        "triposg" -> prefs.triposgSpaceUrl
         else -> prefs.hfSpaceUrl
     }
 
@@ -281,6 +287,7 @@ class SettingsFragment : Fragment() {
         when (model) {
             "trellis2" -> prefs.trellisSpaceUrl = url
             "sf3d" -> prefs.sf3dSpaceUrl = url
+            "triposg" -> prefs.triposgSpaceUrl = url
             else -> prefs.hfSpaceUrl = url
         }
     }
@@ -288,8 +295,9 @@ class SettingsFragment : Fragment() {
     private fun cloudModelValue(): String =
         if (::cloudModelSpinner.isInitialized) {
             when (cloudModelSpinner.selectedItemPosition) {
-                1 -> "sf3d"
-                2 -> "hunyuan21"
+                1 -> "triposg"
+                2 -> "sf3d"
+                3 -> "hunyuan21"
                 else -> "trellis2"
             }
         } else currentCloudModel

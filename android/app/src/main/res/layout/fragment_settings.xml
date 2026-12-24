@@ -108,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO links (internet needed). Default TRELLIS.2 (Microsoft) = best quality WITH color, needs the FREE token below (one-time paste, saved, no card). No token? It automatically uses SF3D — colored, no token needed. Hunyuan3D 2.1 also works with no token (geometry only). بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO links (internet needed). Models: TRELLIS.2 = strongest with color (free token); TripoSG = very detailed shape + texture (free token); SF3D = colored, no token; Hunyuan3D = most detailed shape, no token (no color). With no token, TRELLIS.2/TripoSG automatically use SF3D. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
 
