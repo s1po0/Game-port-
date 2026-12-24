@@ -624,7 +624,7 @@ class GenerateFragment : Fragment() {
     private fun updateEngineHint(engine: String) {
         if (!::engineHint.isInitialized) return
         engineHint.text = when (engine) {
-            "cloud" -> "DEFAULT · FREE · pick a photo and press Generate (internet needed). Model is chosen in Settings: TRELLIS.2 = best quality WITH color (free token, one-time); Hunyuan3D 2.1 works with no token (geometry only, no color).\nبەپێشوازی TRELLIS.2ـە بە ڕەنگەوە — تۆکنی خۆڕایی پێویستە."
+            "cloud" -> "DEFAULT · FREE · pick a photo and press Generate (internet needed). Models (Settings): TRELLIS.2 = best quality WITH color (free token); SF3D = colored, no token needed; Hunyuan3D = no token (geometry only). With no token, TRELLIS.2 automatically uses SF3D so you still get color.\nبێ تۆکن SF3D بە ڕەنگەوە کار دەکات."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
@@ -632,32 +632,17 @@ class GenerateFragment : Fragment() {
 
     private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
         val token = prefs.hfToken.trim()
-        val trellis = prefs.cloudModel == "trellis2"
-        if (trellis && token.isBlank()) {
-            // TRELLIS.2's GPU job is refused for anonymous accounts, so ask
-            // once — with a one-tap fallback to the no-token Hunyuan model.
-            AlertDialog.Builder(requireContext())
-                .setTitle("TRELLIS.2 — باشترین مۆدێڵە بە ڕەنگەوە")
-                .setMessage(
-                    "TRELLIS.2 مۆدێڵە ڕەنگاورەنگەکان دروست دەکات بە باشترین کوالێتی، بەڵام پێویستی بە تۆکنێکی خۆڕایییە: یەک جار لە Settings دایدەنێیت (٢ خولەک، پارە نییە، کارتی بانکی ناوێت) و هەڵدەگیرێت.\n\n" +
-                        "یان دەتوانیت ئێستا بە Hunyuan3D بەردەوام بیت — بێ تۆکن کار دەکات بەڵام بێ ڕەنگە.",
-                )
-                .setPositiveButton("تۆکنی خۆڕایی زیاد بکە (Settings)") { _, _ ->
-                    SettingsFocus.tokenOnNextShow = true
-                    (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
-                }
-                .setNegativeButton("Hunyuan3D بەکاربێنە ئێستا") { _, _ ->
-                    doCloudGeneration(image, prefs, token = "", textured = false, modelOverride = "hunyuan21")
-                }
-                .setNeutralButton("هەڵوەشاندنەوە", null)
-                .show()
-            return
-        }
+        var model = prefs.cloudModel
+        // TRELLIS.2's GPU job is refused for anonymous accounts (no token),
+        // so fall back silently to SF3D: colored, no token needed. Adding a
+        // free token in Settings later re-enables TRELLIS.2 automatically.
+        if (model == "trellis2" && token.isBlank()) model = "sf3d"
         doCloudGeneration(
             image, prefs,
             token = token,
-            // TRELLIS.2 always paints a textured mesh in one step.
-            textured = !trellis && token.isNotBlank() && textureSwitch.isChecked,
+            // Only Hunyuan has a separate textured/geometry step.
+            textured = model == "hunyuan21" && token.isNotBlank() && textureSwitch.isChecked,
+            modelOverride = model,
         )
     }
 
@@ -670,9 +655,17 @@ class GenerateFragment : Fragment() {
         executor.execute {
             try {
                 val api = HfSpaceApi(
-                    if (model == "trellis2") prefs.trellisSpaceUrl else prefs.hfSpaceUrl,
+                    when (model) {
+                        "trellis2" -> prefs.trellisSpaceUrl
+                        "sf3d" -> prefs.sf3dSpaceUrl
+                        else -> prefs.hfSpaceUrl
+                    },
                     token.ifBlank { null },
-                    if (model == "trellis2") HfSpaceApi.CloudModel.TRELLIS2 else HfSpaceApi.CloudModel.HUNYUAN21,
+                    when (model) {
+                        "trellis2" -> HfSpaceApi.CloudModel.TRELLIS2
+                        "sf3d" -> HfSpaceApi.CloudModel.SF3D
+                        else -> HfSpaceApi.CloudModel.HUNYUAN21
+                    },
                 )
                 val uploadFile = Storage.uploadCopy(ctx, image)
                 val base = "cloud_hunyuan_${System.currentTimeMillis()}"

@@ -36,7 +36,7 @@ class HfSpaceApi(
     private val token: String?,
     private val model: CloudModel = CloudModel.HUNYUAN21,
 ) {
-    enum class CloudModel { HUNYUAN21, TRELLIS2 }
+    enum class CloudModel { HUNYUAN21, TRELLIS2, SF3D }
     val root: String = spaceUrlRaw.trim().trimEnd('/')
 
     class CancelledByUser : IOException("Cancelled by user")
@@ -175,6 +175,9 @@ class HfSpaceApi(
             val fnIndex = findTrellisFn(deps, compTypes)
             return generateWithFn(image, settings.copy(textured = false), fnIndex, deps[fnIndex], compTypes, isCancelled, onProgress, destGlb, destWhiteGlb)
         }
+        if (model == CloudModel.SF3D) {
+            return generateSf3d(image, deps, compTypes, isCancelled, onProgress, destGlb)
+        }
         val apiName = if (settings.textured) "generation_all" else "shape_generation"
         val fnIndex = deps.indexOfFirst { it["api_name"].jsonString() == apiName }
         if (fnIndex < 0) {
@@ -217,6 +220,96 @@ class HfSpaceApi(
         "4096",
     )
 
+    private fun fileJsonFor(uploadedPath: String): String = buildString {
+        append("{\"path\":\"").append(ModlyApi.escapeJson(uploadedPath)).append("\"")
+        append(",\"meta\":{\"_type\":\"gradio.FileData\"}")
+        append(",\"orig_name\":\"input.jpg\"}")
+    }
+
+    private fun triggerIdOf(dep: Map<String, Any?>): Any? =
+        dep["targets"].jsonArr()?.firstOrNull()?.jsonArr()?.firstOrNull()
+
+    /** Join the queue for one event and stream until its result. Reuses the session. */
+    private fun queueAndWait(
+        fnIndex: Int,
+        dep: Map<String, Any?>,
+        dataJson: String,
+        session: String,
+        isCancelled: () -> Boolean,
+        onProgress: (String, Int) -> Unit,
+    ): List<Any?> {
+        val joinBody = buildString {
+            append("{\"data\":").append(dataJson)
+            append(",\"fn_index\":").append(fnIndex)
+            append(",\"trigger_id\":").append(triggerIdOf(dep)?.let { trimNumber((it as? Number)?.toDouble() ?: 0.0) } ?: "null")
+            append(",\"session_hash\":\"").append(session).append("\"")
+            append(",\"event_data\":null}")
+        }
+        onProgress("Joining the GPU queue…", 12)
+        val eventId = joinQueue(joinBody)
+        onProgress("Queued — waiting for a GPU slot…", 15)
+        return streamQueue(session, eventId, isCancelled) { text, pct -> onProgress(text, pct) }
+    }
+
+    /**
+     * SF3D's official Space has no ZeroGPU gate (it runs on its own hardware),
+     * so anonymous calls work. Its Run button is a two-step flow: first
+     * "Remove Background" stores the processed image in session state, then
+     * "Run" generates the textured GLB from that state.
+     */
+    private fun findSf3dFn(deps: List<Map<String, Any?>>, compTypes: Map<Int, String>): Int {
+        fun inputIds(dep: Map<String, Any?>): List<Int> =
+            dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        val best = deps.indices.maxByOrNull { i ->
+            val ids = inputIds(deps[i])
+            var score = ids.size
+            if (ids.getOrNull(0)?.let { compTypes[it] == "button" } == true) score += 1000
+            if (ids.getOrNull(1)?.let { compTypes[it] == "image" } == true) score += 1000
+            score
+        } ?: -1
+        if (best < 0 || inputIds(deps[best]).size < 6) {
+            throw CloudException("This Space has no SF3D generation endpoint. Its API may have changed.", CloudException.Kind.SERVER)
+        }
+        return best
+    }
+
+    private fun generateSf3d(
+        image: File,
+        deps: List<Map<String, Any?>>,
+        compTypes: Map<Int, String>,
+        isCancelled: () -> Boolean,
+        onProgress: (String, Int) -> Unit,
+        destGlb: File,
+    ): File {
+        val fnIndex = findSf3dFn(deps, compTypes)
+        val dep = deps[fnIndex]
+        val inputIds = dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
+        onProgress("Uploading photo…", 8)
+        val uploadedPath = upload(image)
+        val fileJson = fileJsonFor(uploadedPath)
+        val session = UUID.randomUUID().toString().replace("-", "").substring(0, 11)
+        // Step 1: remove background (stores the processed image in session state).
+        onProgress("SF3D: removing background…", 15)
+        val step1 = buildJoinData(
+            listOf("\"Remove Background\"", fileJson, "0.85", "\"None\"", "-1", "2048"),
+            inputIds, compTypes,
+        )
+        queueAndWait(fnIndex, dep, step1, session, isCancelled, onProgress)
+        // Step 2: generate the textured mesh from the session state image.
+        onProgress("SF3D: generating your colored 3D model…", 30)
+        val step2 = buildJoinData(
+            listOf("\"Run\"", fileJson, "0.85", "\"None\"", "-1", "2048"),
+            inputIds, compTypes,
+        )
+        val output = queueAndWait(fnIndex, dep, step2, session, isCancelled, onProgress)
+        val ref = pickFile(output.getOrNull(4))
+            ?: output.firstNotNullOfOrNull { pickFile(it) }
+            ?: throw CloudException("SF3D finished but returned no mesh.", CloudException.Kind.SERVER)
+        onProgress("Downloading the 3D model…", 90)
+        downloadFile(ref, destGlb)
+        return destGlb
+    }
+
     private fun generateWithFn(
         image: File,
         settings: CloudSettings,
@@ -231,11 +324,7 @@ class HfSpaceApi(
         if (isCancelled()) throw CancelledByUser()
         onProgress("Uploading photo to the GPU…", 8)
         val uploadedPath = upload(image)
-        val fileJson = buildString {
-            append("{\"path\":\"").append(ModlyApi.escapeJson(uploadedPath)).append("\"")
-            append(",\"meta\":{\"_type\":\"gradio.FileData\"}")
-            append(",\"orig_name\":\"input.jpg\"}")
-        }
+        val fileJson = fileJsonFor(uploadedPath)
         // Named inputs in the order the official app declares them.
         val named = if (model == CloudModel.TRELLIS2) trellisNamedInputs(fileJson, settings) else listOf(
             fileJson, "null", "null", "null", "null",
@@ -249,19 +338,8 @@ class HfSpaceApi(
         )
         val inputIds = dep["inputs"].jsonArr().orEmpty().mapNotNull { it.jsonInt() }
         val dataJson = buildJoinData(named, inputIds, compTypes)
-        val triggerId: Any? = dep["targets"].jsonArr()?.firstOrNull()?.jsonArr()?.firstOrNull()
         val session = UUID.randomUUID().toString().replace("-", "").substring(0, 11)
-        val joinBody = buildString {
-            append("{\"data\":").append(dataJson)
-            append(",\"fn_index\":").append(fnIndex)
-            append(",\"trigger_id\":").append(triggerId?.let { trimNumber((it as? Number)?.toDouble() ?: 0.0) } ?: "null")
-            append(",\"session_hash\":\"").append(session).append("\"")
-            append(",\"event_data\":null}")
-        }
-        onProgress("Joining the GPU queue…", 12)
-        val eventId = joinQueue(joinBody)
-        onProgress("Queued — waiting for a GPU slot…", 15)
-        val output = streamQueue(session, eventId, isCancelled) { text, pct -> onProgress(text, pct) }
+        val output = queueAndWait(fnIndex, dep, dataJson, session, isCancelled, onProgress)
         val data = output
         val textured = settings.textured
         val whiteRef = pickFile(data.getOrNull(0)) ?: throw CloudException("The Space finished but returned no mesh.", CloudException.Kind.SERVER)

@@ -77,21 +77,36 @@ class SettingsFragment : Fragment() {
         scrollView = view as? ScrollView
         cloudModelSpinner = view.findViewById(R.id.settings_cloud_model)
         hfTokenEdit.setText(prefs.hfToken)
-        currentCloudModel = if (prefs.cloudModel == "trellis2") "trellis2" else "hunyuan21"
+        currentCloudModel = when (prefs.cloudModel) {
+            "sf3d" -> "sf3d"
+            "hunyuan21" -> "hunyuan21"
+            else -> "trellis2"
+        }
         hfSpaceEdit.setText(storedSpaceUrl(prefs, currentCloudModel))
         cloudModelSpinner.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
-                "Hunyuan3D 2.1 — works without token (no color)",
                 "TRELLIS.2 — best quality with color (default, free token)",
+                "SF3D — colored, no token needed",
+                "Hunyuan3D 2.1 — no token (geometry only, no color)",
             ),
         )
-        cloudModelSpinner.setSelection(if (currentCloudModel == "trellis2") 1 else 0)
+        cloudModelSpinner.setSelection(
+            when (currentCloudModel) {
+                "sf3d" -> 1
+                "hunyuan21" -> 2
+                else -> 0
+            },
+        )
         cloudModelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 if (!cloudModelReady) return
-                val next = if (pos == 1) "trellis2" else "hunyuan21"
+                val next = when (pos) {
+                    1 -> "sf3d"
+                    2 -> "hunyuan21"
+                    else -> "trellis2"
+                }
                 if (next == currentCloudModel) return
                 // Keep whatever URL the user typed for the previous model.
                 saveSpaceUrlFor(prefs, currentCloudModel, hfSpaceEdit.text.toString().trim())
@@ -224,9 +239,13 @@ class SettingsFragment : Fragment() {
             hfResult.text = "Testing cloud Space at $space … (it may take a minute to wake up)"
             executor.execute {
                 try {
-                    val cm = if (cloudModelValue() == "trellis2") HfSpaceApi.CloudModel.TRELLIS2 else HfSpaceApi.CloudModel.HUNYUAN21
+                    val cm = when (cloudModelValue()) {
+                        "trellis2" -> HfSpaceApi.CloudModel.TRELLIS2
+                        "sf3d" -> HfSpaceApi.CloudModel.SF3D
+                        else -> HfSpaceApi.CloudModel.HUNYUAN21
+                    }
                     val endpoints = HfSpaceApi(space, token.ifBlank { null }, cm).probe()
-                    val ok = endpoints.contains("generation_all") || endpoints.contains("shape_generation") || cm == HfSpaceApi.CloudModel.TRELLIS2
+                    val ok = endpoints.contains("generation_all") || endpoints.contains("shape_generation") || cm != HfSpaceApi.CloudModel.HUNYUAN21
                     runOnView {
                         hfResult.text = if (ok) {
                             if (endpoints.isEmpty()) "✓ Cloud reachable (endpoint found)."
@@ -252,15 +271,28 @@ class SettingsFragment : Fragment() {
         refreshCrashInfo()
     }
 
-    private fun storedSpaceUrl(prefs: ModlyPrefs, model: String): String =
-        if (model == "trellis2") prefs.trellisSpaceUrl else prefs.hfSpaceUrl
+    private fun storedSpaceUrl(prefs: ModlyPrefs, model: String): String = when (model) {
+        "trellis2" -> prefs.trellisSpaceUrl
+        "sf3d" -> prefs.sf3dSpaceUrl
+        else -> prefs.hfSpaceUrl
+    }
 
     private fun saveSpaceUrlFor(prefs: ModlyPrefs, model: String, url: String) {
-        if (model == "trellis2") prefs.trellisSpaceUrl = url else prefs.hfSpaceUrl = url
+        when (model) {
+            "trellis2" -> prefs.trellisSpaceUrl = url
+            "sf3d" -> prefs.sf3dSpaceUrl = url
+            else -> prefs.hfSpaceUrl = url
+        }
     }
 
     private fun cloudModelValue(): String =
-        if (::cloudModelSpinner.isInitialized && cloudModelSpinner.selectedItemPosition == 1) "trellis2" else currentCloudModel
+        if (::cloudModelSpinner.isInitialized) {
+            when (cloudModelSpinner.selectedItemPosition) {
+                1 -> "sf3d"
+                2 -> "hunyuan21"
+                else -> "trellis2"
+            }
+        } else currentCloudModel
 
     override fun onPause() {
         super.onPause()
