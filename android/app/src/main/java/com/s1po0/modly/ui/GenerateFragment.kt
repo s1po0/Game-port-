@@ -1,0 +1,644 @@
+package com.s1po0.modly.ui
+
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import android.text.InputType
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
+import androidx.fragment.app.Fragment
+import com.s1po0.modly.AppState
+import com.s1po0.modly.MainActivity
+import com.s1po0.modly.ModlyPrefs
+import com.s1po0.modly.R
+import com.s1po0.modly.mesh.MeshGenerators
+import com.s1po0.modly.mesh.MeshIO
+import com.s1po0.modly.net.ModlyApi
+import com.s1po0.modly.util.ImageOps
+import com.s1po0.modly.util.Storage
+import com.s1po0.modly.viewer.ViewerActivity
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * The Generate page, ported from the desktop flow:
+ * pick photo → choose a downloaded backend model → (dynamic model params from
+ * GET /model/params, remesh, texture) → POST /generate/from-image → poll
+ * /generate/status → download the .glb → open in the 3D viewer.
+ * The AI itself runs on the PC GPU (there is no CUDA/PyTorch desktop stack on
+ * Android); the offline alternative here is an honest heightmap relief.
+ */
+class GenerateFragment : Fragment() {
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private val cancelled = AtomicBoolean(false)
+    @Volatile private var currentJobId: String? = null
+    @Volatile private var generating = false
+
+    private var pendingCameraFile: File? = null
+    private var models: List<ModlyApi.BackendModel> = emptyList()
+    private var modelIds: List<String> = listOf(FALLBACK_MODEL_ID)
+    private var schema: List<ModlyApi.ParamSchema> = emptyList()
+    private val paramGetters = LinkedHashMap<String, () -> Any?>()
+
+    // Views (bound in onViewCreated)
+    private lateinit var imagePreview: ImageView
+    private lateinit var imageName: TextView
+    private lateinit var modelSpinner: Spinner
+    private lateinit var modelHint: TextView
+    private lateinit var paramsContainer: LinearLayout
+    private lateinit var textureSwitch: Switch
+    private lateinit var textureResSpinner: Spinner
+    private lateinit var collectionEdit: EditText
+    private lateinit var promptEdit: EditText
+    private lateinit var progressBar: ProgressBar
+    private lateinit var statusText: TextView
+    private lateinit var generateButton: Button
+    private lateinit var cancelButton: Button
+    private lateinit var remeshQuad: RadioButton
+    private lateinit var remeshTriangle: RadioButton
+
+    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) importImageUri(uri)
+    }
+    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) {
+            pendingCameraFile?.let { f ->
+                if (f.exists() && f.length() > 0) setSelectedImage(f) else toastShort("Camera photo was empty")
+            }
+        }
+        pendingCameraFile = null
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View = inflater.inflate(R.layout.fragment_generate, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val ctx = requireContext()
+        val prefs = ModlyPrefs(ctx)
+
+        imagePreview = view.findViewById(R.id.gen_image_preview)
+        imageName = view.findViewById(R.id.gen_image_name)
+        modelSpinner = view.findViewById(R.id.gen_model_spinner)
+        modelHint = view.findViewById(R.id.gen_model_hint)
+        paramsContainer = view.findViewById(R.id.gen_params_container)
+        textureSwitch = view.findViewById(R.id.gen_texture_switch)
+        textureResSpinner = view.findViewById(R.id.gen_texture_res_spinner)
+        collectionEdit = view.findViewById(R.id.gen_collection_edit)
+        promptEdit = view.findViewById(R.id.gen_prompt_edit)
+        progressBar = view.findViewById(R.id.gen_progress)
+        statusText = view.findViewById(R.id.gen_status_text)
+        generateButton = view.findViewById(R.id.gen_btn_generate)
+        cancelButton = view.findViewById(R.id.gen_btn_cancel)
+        remeshQuad = view.findViewById(R.id.gen_remesh_quad)
+        remeshTriangle = view.findViewById(R.id.gen_remesh_triangle)
+        val remeshNone = view.findViewById<RadioButton>(R.id.gen_remesh_none)
+
+        collectionEdit.setText(prefs.defaultCollection)
+        when (prefs.lastRemesh) {
+            "triangle" -> remeshTriangle.isChecked = true
+            "none" -> remeshNone.isChecked = true
+            else -> remeshQuad.isChecked = true
+        }
+        textureResSpinner.adapter = ArrayAdapter(
+            ctx, android.R.layout.simple_spinner_dropdown_item, listOf("512", "1024", "2048"),
+        )
+        textureResSpinner.setSelection(1)
+
+        view.findViewById<View>(R.id.gen_btn_pick).setOnClickListener {
+            pickImageLauncher.launch("image/*")
+        }
+        view.findViewById<View>(R.id.gen_btn_camera).setOnClickListener { launchCamera() }
+        view.findViewById<View>(R.id.gen_btn_studio).setOnClickListener {
+            (activity as? MainActivity)?.showStudio()
+        }
+        generateButton.setOnClickListener { startGeneration() }
+        cancelButton.setOnClickListener { cancelGeneration() }
+        view.findViewById<View>(R.id.gen_btn_relief).setOnClickListener { startReliefDialog() }
+
+        modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                val modelId = modelIds.getOrNull(pos) ?: return
+                prefs.lastModelId = modelId
+                loadSchema(modelId)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        refreshImagePreview()
+        loadModels()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshImagePreview()
+        // Backend/models may have changed in Settings while we were away.
+        loadModels()
+    }
+
+    override fun onDestroy() {
+        cancelled.set(true)
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ image
+
+    private fun importImageUri(uri: Uri) {
+        val ctx = requireContext()
+        val name = Storage.queryDisplayName(ctx, uri)
+        val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "photo.jpg" }
+        val dest = File(Storage.imagesDir(ctx), "${kotlin.math.abs(safe.hashCode())}_$safe")
+        executor.execute {
+            try {
+                Storage.copyUriToFile(ctx, uri, dest)
+                runOnView { setSelectedImage(dest) }
+            } catch (e: Exception) {
+                runOnView { toastShort("Could not read image: ${e.message}") }
+            }
+        }
+    }
+
+    private fun launchCamera() {
+        val ctx = requireContext()
+        val file = File(Storage.imagesDir(ctx), "camera_${System.currentTimeMillis()}.jpg")
+        pendingCameraFile = file
+        try {
+            val uri = FileProvider.getUriForFile(ctx, "com.s1po0.modly.fileprovider", file)
+            cameraLauncher.launch(uri)
+        } catch (e: Exception) {
+            pendingCameraFile = null
+            toastShort("Camera unavailable: ${e.message}")
+        }
+    }
+
+    private fun setSelectedImage(file: File) {
+        AppState.selectedImageFile = file
+        refreshImagePreview()
+    }
+
+    private fun refreshImagePreview() {
+        if (!::imagePreview.isInitialized) return
+        val file = AppState.selectedImageFile
+        if (file == null || !file.exists()) {
+            imagePreview.setImageResource(R.drawable.ic_image)
+            imageName.text = "No image selected"
+            return
+        }
+        imageName.text = "${file.name} · ${Storage.formatBytes(file.length())}"
+        // Downscaled preview only (never decode a 50 MP photo at full size).
+        val bmp = try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
+            BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply { inSampleSize = sample },
+            )
+        } catch (_: Exception) {
+            null
+        }
+        if (bmp != null) imagePreview.setImageBitmap(bmp)
+    }
+
+    // ------------------------------------------------------------------ models
+
+    private fun loadModels() {
+        if (!::modelSpinner.isInitialized) return
+        val ctx = requireContext()
+        val url = ModlyPrefs(ctx).backendUrl
+        if (url.isBlank()) {
+            modelIds = listOf(FALLBACK_MODEL_ID)
+            setModelSpinner(listOf("SF3D — default (connect a backend to list real models)"))
+            modelHint.text = "No backend configured. The AI models live on your PC — see Settings → How to connect."
+            loadSchema(FALLBACK_MODEL_ID)
+            return
+        }
+        modelHint.text = "Loading models from $url …"
+        executor.execute {
+            try {
+                val api = ModlyApi(url)
+                if (!api.health()) throw IllegalStateException("Backend at $url did not answer as Modly")
+                val all = api.allModels()
+                val downloaded = all.filter { it.downloaded }
+                models = if (downloaded.isNotEmpty()) downloaded else all
+                modelIds = models.map { it.id }
+                runOnView {
+                    if (models.isEmpty()) {
+                        modelIds = listOf(FALLBACK_MODEL_ID)
+                        setModelSpinner(listOf("No model downloaded on the PC yet"))
+                        modelHint.text = "Install a model in desktop Modly (Models → Extensions), then refresh."
+                    } else {
+                        setModelSpinner(models.map { m ->
+                            buildString {
+                                append(m.name)
+                                if (!m.downloaded) append(" (not downloaded)")
+                                if (m.active) append(" · active")
+                            }
+                        })
+                        val last = ModlyPrefs(ctx).lastModelId
+                        val idx = modelIds.indexOf(last)
+                        if (idx >= 0) modelSpinner.setSelection(idx)
+                        modelHint.text = "${models.size} model(s) on the PC backend."
+                        loadSchema(modelIds[modelSpinner.selectedItemPosition.coerceAtLeast(0)])
+                    }
+                }
+            } catch (e: Exception) {
+                runOnView {
+                    modelIds = listOf(FALLBACK_MODEL_ID)
+                    setModelSpinner(listOf("SF3D — default (backend unreachable)"))
+                    modelHint.text = "Backend unreachable: ${e.message}"
+                }
+            }
+        }
+    }
+
+    private fun setModelSpinner(labels: List<String>) {
+        val ctx = requireContext()
+        modelSpinner.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, labels)
+    }
+
+    /**
+     * Render the backend's dynamic parameter schema (same contract as the
+     * desktop GenerationOptions): select / float / int / bool / string.
+     */
+    private fun loadSchema(modelId: String) {
+        val ctx = requireContext()
+        val url = ModlyPrefs(ctx).backendUrl
+        paramsContainer.removeAllViews()
+        paramGetters.clear()
+        schema = emptyList()
+        if (url.isBlank()) return
+        executor.execute {
+            try {
+                val params = ModlyApi(url).params(modelId)
+                runOnView { buildParamViews(params) }
+            } catch (_: Exception) {
+                // Schema is optional: common fields (remesh/texture) still work.
+            }
+        }
+    }
+
+    private fun buildParamViews(params: List<ModlyApi.ParamSchema>) {
+        schema = params
+        paramsContainer.removeAllViews()
+        paramGetters.clear()
+        val ctx = requireContext()
+        for (param in params) {
+            val label = TextView(ctx).apply {
+                text = param.label + if (param.tooltip.isNotBlank()) " — ${param.tooltip}" else ""
+                textSize = 13f
+                setTextColor(resources.getColor(R.color.modly_text, null))
+                setPadding(0, 12, 0, 4)
+            }
+            paramsContainer.addView(label)
+            when (param.type.lowercase()) {
+                "select" -> {
+                    val spinner = Spinner(ctx)
+                    val labels = param.options.map { it.second }
+                    spinner.adapter = ArrayAdapter(
+                        ctx, android.R.layout.simple_spinner_dropdown_item, labels,
+                    )
+                    val defIndex = param.options.indexOfFirst { it.first.toString() == param.defaultValue?.toString() }
+                    if (defIndex >= 0) spinner.setSelection(defIndex)
+                    paramsContainer.addView(spinner)
+                    paramGetters[param.id] = {
+                        val pos = spinner.selectedItemPosition
+                        param.options.getOrNull(pos)?.first ?: param.defaultValue
+                    }
+                }
+                "bool", "boolean" -> {
+                    val sw = Switch(ctx)
+                    sw.isChecked = param.defaultValue as? Boolean ?: false
+                    paramsContainer.addView(sw)
+                    paramGetters[param.id] = { sw.isChecked }
+                }
+                "float", "double" -> {
+                    val minV = param.min ?: 0.0
+                    val maxV = param.max ?: 1.0
+                    val stepV = param.step ?: 0.1
+                    val steps = max(1, ((maxV - minV) / stepV).roundToInt())
+                    val seek = SeekBar(ctx).apply { max = steps }
+                    val def = (param.defaultValue as? Number)?.toDouble() ?: minV
+                    seek.progress = (((def - minV) / stepV).roundToInt()).coerceIn(0, steps)
+                    val valueText = TextView(ctx).apply { textSize = 12f }
+                    fun fmt(): String {
+                        val v = minV + seek.progress * stepV
+                        return String.format("%.2f", v)
+                    }
+                    valueText.text = fmt()
+                    seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { valueText.text = fmt() }
+                        override fun onStartTrackingTouch(s: SeekBar?) {}
+                        override fun onStopTrackingTouch(s: SeekBar?) {}
+                    })
+                    paramsContainer.addView(seek)
+                    paramsContainer.addView(valueText)
+                    paramGetters[param.id] = { minV + seek.progress * stepV }
+                }
+                "int", "integer" -> {
+                    val minV = param.min
+                    val maxV = param.max
+                    if (minV != null && maxV != null && (maxV - minV) <= 500) {
+                        val seek = SeekBar(ctx).apply { max = (maxV - minV).toInt() }
+                        val def = (param.defaultValue as? Number)?.toInt() ?: minV.toInt()
+                        seek.progress = (def - minV.toInt()).coerceIn(0, seek.max)
+                        val valueText = TextView(ctx).apply { textSize = 12f; text = def.toString() }
+                        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                                valueText.text = (minV.toInt() + p).toString()
+                            }
+                            override fun onStartTrackingTouch(s: SeekBar?) {}
+                            override fun onStopTrackingTouch(s: SeekBar?) {}
+                        })
+                        paramsContainer.addView(seek)
+                        paramsContainer.addView(valueText)
+                        paramGetters[param.id] = { minV.toInt() + seek.progress }
+                    } else {
+                        val edit = EditText(ctx).apply {
+                            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
+                            setText(param.defaultValue?.toString() ?: "")
+                            hint = if (param.id == "seed") "-1 = random" else ""
+                        }
+                        paramsContainer.addView(edit)
+                        paramGetters[param.id] = { edit.text.toString().toIntOrNull() ?: param.defaultValue }
+                    }
+                }
+                else -> {
+                    val edit = EditText(ctx).apply {
+                        setText(param.defaultValue?.toString() ?: "")
+                    }
+                    paramsContainer.addView(edit)
+                    paramGetters[param.id] = { edit.text.toString() }
+                }
+            }
+        }
+    }
+
+    private fun collectParams(): Map<String, Any?> {
+        val out = LinkedHashMap<String, Any?>()
+        for ((id, getter) in paramGetters) {
+            try {
+                out[id] = getter()
+            } catch (_: Exception) {
+            }
+        }
+        return out
+    }
+
+    // ------------------------------------------------------------------ generate
+
+    private fun selectedRemesh(): String = when {
+        remeshQuad.isChecked -> "quad"
+        remeshTriangle.isChecked -> "triangle"
+        else -> "none"
+    }
+
+    private fun setGeneratingUI(on: Boolean, status: String = "", progress: Int = -1) {
+        runOnView {
+            generating = on
+            progressBar.visibility = if (on) View.VISIBLE else View.GONE
+            if (progress >= 0) progressBar.progress = progress
+            if (status.isNotBlank()) statusText.text = status
+            generateButton.isEnabled = !on
+            cancelButton.isEnabled = on
+            cancelButton.visibility = if (on) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun startGeneration() {
+        val ctx = requireContext()
+        val prefs = ModlyPrefs(ctx)
+        val image = AppState.selectedImageFile
+        if (image == null || !image.exists()) {
+            toastShort("Pick an image first")
+            return
+        }
+        if (prefs.backendUrl.isBlank()) {
+            AlertDialog.Builder(ctx)
+                .setTitle("PC backend not connected")
+                .setMessage(
+                    "AI generation runs on your PC GPU with Modly's backend. " +
+                        "Add your PC address in Settings, or use the offline On-device relief instead.\n\n" +
+                        BackendHelp.HOW_TO_CONNECT,
+                )
+                .setPositiveButton("Open Settings") { _, _ ->
+                    (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
+                }
+                .setNegativeButton("On-device relief") { _, _ -> startReliefDialog() }
+                .setNeutralButton("Cancel", null)
+                .show()
+            return
+        }
+        val modelId = modelIds.getOrNull(modelSpinner.selectedItemPosition)
+            ?: modelIds.firstOrNull() ?: FALLBACK_MODEL_ID
+        val collection = collectionEdit.text.toString().ifBlank { prefs.defaultCollection }
+        val textureRes = textureResSpinner.selectedItem?.toString()?.toIntOrNull() ?: 1024
+        val remesh = selectedRemesh()
+        prefs.lastRemesh = remesh
+        val params = collectParams()
+        val prompt = promptEdit.text.toString().trim().ifBlank { null }
+        if (prompt != null && !params.containsKey("prompt")) params["prompt"] = prompt
+
+        cancelled.set(false)
+        currentJobId = null
+        setGeneratingUI(true, "Uploading ${image.name} to the PC backend…", 2)
+        executor.execute {
+            try {
+                val api = ModlyApi(prefs.backendUrl)
+                val uploadFile = Storage.uploadCopy(ctx, image)
+                val jobId = api.generateFromImage(
+                    imageFile = uploadFile,
+                    modelId = modelId,
+                    collection = collection,
+                    remesh = remesh,
+                    enableTexture = textureSwitch.isChecked,
+                    textureResolution = textureRes,
+                    paramsJson = ModlyApi.paramsToJson(params),
+                    prompt = prompt,
+                )
+                currentJobId = jobId
+                runOnView { setGeneratingUI(true, "Job $jobId queued on the PC…", 5) }
+
+                var status: ModlyApi.JobStatus? = null
+                while (!cancelled.get()) {
+                    Thread.sleep(1500)
+                    status = api.jobStatus(jobId)
+                    val st = status
+                    runOnView {
+                        setGeneratingUI(
+                            true,
+                            (st.step ?: st.status) + " · ${st.progress}%",
+                            st.progress,
+                        )
+                    }
+                    if (st.status == "done" || st.status == "error" || st.status == "cancelled") break
+                }
+                val finalStatus = status
+                if (cancelled.get()) {
+                    api.cancelJob(jobId)
+                    runOnView {
+                        setGeneratingUI(false, "Cancelled")
+                        toastShort("Generation cancelled")
+                    }
+                    return@execute
+                }
+                if (finalStatus == null) throw IllegalStateException("Lost contact with the job")
+                if (finalStatus.status == "error") {
+                    throw IllegalStateException(finalStatus.error ?: "Generation failed on the PC")
+                }
+                if (finalStatus.status != "done") {
+                    throw IllegalStateException("Generation ended with status '${finalStatus.status}'")
+                }
+                val outputUrl = finalStatus.outputUrl
+                    ?: throw IllegalStateException("Job done but no output_url returned")
+                val ext = outputUrl.substringAfterLast('.', "glb")
+                    .substringBefore('?').ifBlank { "glb" }
+                val safeExt = if (ext.lowercase() in MeshIO.supportedExtensions) ext.lowercase() else "glb"
+                val outFile = File(
+                    File(Storage.meshesDir(ctx), collection.replace(Regex("[^A-Za-z0-9._-]"), "_")),
+                    "${image.nameWithoutExtension}_${jobId.take(8)}.$safeExt",
+                )
+                runOnView { setGeneratingUI(true, "Downloading result…", 95) }
+                api.downloadFile(outputUrl, outFile)
+                // Save a small source thumbnail next to the mesh for the Library.
+                try {
+                    val bmp = Storage.loadBitmapDownscaled(image, maxDim = 512)
+                    if (bmp != null) {
+                        Storage.saveBitmap(
+                            bmp,
+                            File(Storage.imagesDir(ctx), outFile.nameWithoutExtension + ".jpg"),
+                            android.graphics.Bitmap.CompressFormat.JPEG,
+                        )
+                        bmp.recycle()
+                    }
+                } catch (_: Exception) {
+                }
+                runOnView {
+                    setGeneratingUI(false, "Done — opening in 3D viewer")
+                    ctx.startActivity(ViewerActivity.intent(ctx, outFile))
+                }
+            } catch (e: Exception) {
+                if (!cancelled.get()) {
+                    runOnView {
+                        setGeneratingUI(false, "Failed: ${e.message}")
+                        AlertDialog.Builder(ctx)
+                            .setTitle("Generation failed")
+                            .setMessage(
+                                "${e.message}\n\nCheck that the PC backend is running " +
+                                    "(uvicorn --host 0.0.0.0), the model is downloaded on the PC, " +
+                                    "and both devices share Wi-Fi.",
+                            )
+                            .setPositiveButton("Open Settings") { _, _ ->
+                                (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
+                            }
+                            .setNegativeButton("Close", null)
+                            .show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun cancelGeneration() {
+        cancelled.set(true)
+        val jobId = currentJobId
+        val ctx = requireContext()
+        val url = ModlyPrefs(ctx).backendUrl
+        if (jobId != null && url.isNotBlank()) {
+            executor.execute { try { ModlyApi(url).cancelJob(jobId) } catch (_: Exception) {} }
+        }
+        setGeneratingUI(false, "Cancelling…")
+    }
+
+    // ------------------------------------------------------------------ relief
+
+    private fun startReliefDialog() {
+        val ctx = requireContext()
+        val image = AppState.selectedImageFile
+        if (image == null || !image.exists()) {
+            toastShort("Pick an image first")
+            return
+        }
+        val depthEdit = EditText(ctx).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText("12")
+            hint = "Depth in mm (default 12)"
+        }
+        val invertBox = CheckBox(ctx).apply { text = "Invert (bright = low)" }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 16, 48, 8)
+            addView(TextView(ctx).apply { text = "On-device relief (offline, not AI)\nHeight follows photo brightness. Width becomes 100 mm." })
+            addView(depthEdit)
+            addView(invertBox)
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle("Image → relief mesh")
+            .setView(box)
+            .setPositiveButton("Create relief") { _, _ ->
+                val depth = depthEdit.text.toString().toFloatOrNull()?.coerceIn(1f, 60f) ?: 12f
+                createRelief(image, depth, invertBox.isChecked)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createRelief(image: File, depthMm: Float, invert: Boolean) {
+        val ctx = requireContext()
+        toastShort("Building relief mesh…")
+        setGeneratingUI(true, "Building on-device relief…", 30)
+        executor.execute {
+            try {
+                val bmp = Storage.loadBitmapDownscaled(image, maxDim = 1024)
+                    ?: throw IllegalStateException("Could not decode image")
+                val (lum, size) = ImageOps.luminanceGrid(bmp, maxDim = 110)
+                bmp.recycle()
+                val mesh = MeshGenerators.heightmapRelief(
+                    luminance = lum,
+                    width = size.first,
+                    height = size.second,
+                    widthMm = 100f,
+                    depthMm = depthMm,
+                    invert = invert,
+                )
+                val base = "relief_${image.nameWithoutExtension}_${System.currentTimeMillis()}"
+                val glb = File(Storage.meshesDir(ctx), "$base.glb")
+                glb.writeBytes(MeshIO.writeGlb(mesh))
+                val stl = File(Storage.meshesDir(ctx), "$base.stl")
+                stl.writeBytes(MeshIO.writeStl(mesh))
+                runOnView {
+                    setGeneratingUI(false, "Relief ready: $base.glb (+ .stl for printing)")
+                    ctx.startActivity(ViewerActivity.intent(ctx, glb))
+                }
+            } catch (e: Exception) {
+                runOnView {
+                    setGeneratingUI(false, "Relief failed: ${e.message}")
+                    toastShort("Relief failed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun toastShort(msg: String) {
+        requireContext().toast(msg, long = msg.length > 60)
+    }
+
+    companion object {
+        /** Upstream backend default (api/routers/generation.py model_id default). */
+        private const val FALLBACK_MODEL_ID = "sf3d"
+    }
+}

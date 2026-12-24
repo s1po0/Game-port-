@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="modly_bg">#111113</color>
+    <color name="modly_surface">#1E1E21</color>
+    <color name="modly_surface2">#27272A</color>
+    <color name="modly_accent">#7C3AED</color>
+    <color name="modly_accent_light">#A78BFA</color>
+    <color name="modly_text">#F4F4F5</color>
+    <color name="modly_text_dim">#A1A1AA</color>
+</resources>

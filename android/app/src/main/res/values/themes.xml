@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Modly" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/modly_accent_light</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/modly_accent</item>
+        <item name="android:colorBackground">@color/modly_bg</item>
+        <item name="colorSurface">@color/modly_surface</item>
+        <item name="colorOnSurface">@color/modly_text</item>
+        <item name="android:textColorPrimary">@color/modly_text</item>
+        <item name="android:textColorSecondary">@color/modly_text_dim</item>
+        <item name="android:windowBackground">@color/modly_bg</item>
+        <item name="android:statusBarColor">@color/modly_bg</item>
+        <item name="android:navigationBarColor">@color/modly_surface</item>
+    </style>
+</resources>

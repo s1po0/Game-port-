@@ -1,0 +1,14 @@
+# Android / Gradle builds (the APK is distributed via GitHub Actions artifacts & Releases)
+.gradle/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/gradle/wrapper/gradle-wrapper.jar
+*.apk
+*.aab
+
+# OS / editor noise
+.DS_Store
+.idea/
+*.iml

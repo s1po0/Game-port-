@@ -1,0 +1,179 @@
+package com.s1po0.modly.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.Switch
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.fragment.app.Fragment
+import com.s1po0.modly.AppState
+import com.s1po0.modly.ModlyPrefs
+import com.s1po0.modly.R
+import com.s1po0.modly.net.ModlyApi
+import com.s1po0.modly.util.Storage
+import java.util.concurrent.Executors
+
+class SettingsFragment : Fragment() {
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var urlEdit: EditText
+    private lateinit var collectionEdit: EditText
+    private lateinit var autoRotateSwitch: Switch
+    private lateinit var testResult: TextView
+    private lateinit var storageInfo: TextView
+    private lateinit var aboutText: TextView
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View = inflater.inflate(R.layout.fragment_settings, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val ctx = requireContext()
+        val prefs = ModlyPrefs(ctx)
+
+        urlEdit = view.findViewById(R.id.settings_backend_url)
+        collectionEdit = view.findViewById(R.id.settings_collection)
+        autoRotateSwitch = view.findViewById(R.id.settings_autorotate)
+        testResult = view.findViewById(R.id.settings_test_result)
+        storageInfo = view.findViewById(R.id.settings_storage_info)
+        aboutText = view.findViewById(R.id.settings_about_text)
+
+        urlEdit.setText(prefs.backendUrl)
+        collectionEdit.setText(prefs.defaultCollection)
+        autoRotateSwitch.isChecked = prefs.autoRotate
+        autoRotateSwitch.setOnCheckedChangeListener { _, checked -> prefs.autoRotate = checked }
+
+        val version = try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+        } catch (_: Exception) {
+            "?"
+        }
+        aboutText.text = """
+            Modly Android v$version — an Android port of the desktop Modly app.
+
+            Upstream: Lightning Pixel's Modly (MIT) — github.com/lightningpixel/modly
+            This port: Kotlin + OpenGL ES viewer + Modly FastAPI client.
+
+            AI image-to-3D models (Hunyuan3D, TripoSG, Trellis…) run on a PC GPU through the Modly backend; phones have no CUDA stack for those weights, so this app is the full controller + viewer + mesh editor, plus offline image tools and reliefs.
+            """.trimIndent()
+
+        view.findViewById<View>(R.id.settings_btn_save).setOnClickListener {
+            prefs.backendUrl = urlEdit.text.toString()
+            prefs.defaultCollection = collectionEdit.text.toString().ifBlank { "Default" }
+            urlEdit.setText(prefs.backendUrl)
+            collectionEdit.setText(prefs.defaultCollection)
+            testResult.text = if (prefs.backendUrl.isBlank()) {
+                "Saved (no backend URL — offline mode)."
+            } else {
+                "Saved. Tap “Test connection” to verify."
+            }
+            ctx.toast("Settings saved")
+        }
+        view.findViewById<View>(R.id.settings_btn_test).setOnClickListener { testConnection() }
+        view.findViewById<View>(R.id.settings_btn_howto).setOnClickListener {
+            AlertDialog.Builder(ctx)
+                .setTitle("Connect your PC backend")
+                .setMessage(BackendHelp.HOW_TO_CONNECT)
+                .setPositiveButton("Close", null)
+                .show()
+        }
+        view.findViewById<View>(R.id.settings_btn_clear).setOnClickListener {
+            AlertDialog.Builder(ctx)
+                .setTitle("Clear app storage?")
+                .setMessage("Deletes all meshes and images stored inside Modly Android on this phone. Files you exported elsewhere are not affected.")
+                .setPositiveButton("Clear") { _, _ ->
+                    AppState.selectedImageFile = null
+                    AppState.clearStudio()
+                    Storage.clearAll(ctx)
+                    refreshStorageInfo()
+                    ctx.toast("Cleared")
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        view.findViewById<View>(R.id.settings_btn_upstream).setOnClickListener {
+            openUrl("https://github.com/lightningpixel/modly")
+        }
+        view.findViewById<View>(R.id.settings_btn_thisrepo).setOnClickListener {
+            openUrl("https://github.com/s1po0/Game-port-")
+        }
+        refreshStorageInfo()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStorageInfo()
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun testConnection() {
+        val ctx = requireContext()
+        // Save first so the test uses exactly what the user typed.
+        ModlyPrefs(ctx).backendUrl = urlEdit.text.toString()
+        val url = urlEdit.text.toString().trim().trimEnd('/')
+        if (url.isBlank()) {
+            testResult.text = "Enter a backend URL first, e.g. http://192.168.1.20:8765"
+            return
+        }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            testResult.text = "URL must start with http:// (e.g. http://192.168.1.20:8765)"
+            return
+        }
+        testResult.text = "Testing $url …"
+        executor.execute {
+            val api = ModlyApi(url)
+            val ok = api.health()
+            var detail = ""
+            if (ok) {
+                detail = try {
+                    val models = api.allModels()
+                    val downloaded = models.count { it.downloaded }
+                    "Found ${models.size} model(s), $downloaded downloaded."
+                } catch (e: Exception) {
+                    "Backend answered, but model list failed: ${e.message}"
+                }
+            }
+            runOnView {
+                testResult.text = if (ok) {
+                    "✓ Connected to Modly backend at $url\n$detail"
+                } else {
+                    "✗ Not reachable as Modly at $url\n" +
+                        "Check: PC backend running with --host 0.0.0.0 --port 8765, same Wi-Fi, " +
+                        "correct LAN IP, firewall allows port 8765."
+                }
+            }
+        }
+    }
+
+    private fun refreshStorageInfo() {
+        if (!::storageInfo.isInitialized) return
+        val ctx = requireContext()
+        try {
+            val meshes = Storage.listMeshFiles(ctx)
+            val used = Storage.formatBytes(Storage.usedBytes(ctx))
+            storageInfo.text = "${meshes.size} mesh file(s) · $used used in app storage"
+        } catch (_: Exception) {
+            storageInfo.text = ""
+        }
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            requireContext().toast("No browser available: ${e.message}", long = true)
+        }
+    }
+}
