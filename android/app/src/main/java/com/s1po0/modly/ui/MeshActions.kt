@@ -29,7 +29,7 @@ class MeshActions(private val fragment: Fragment) {
     fun launchImport() {
         try {
             importLauncher.launch("*/*")
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             fragment.requireContext().toast("File picker failed: ${e.message}", long = true)
         }
     }
@@ -46,7 +46,7 @@ class MeshActions(private val fragment: Fragment) {
                     ctx.startActivity(ViewerActivity.intent(ctx, file))
                     onDone?.invoke()
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 fragment.runOnView { ctx.toast("Sample failed: ${e.message}", long = true) }
             }
         }
@@ -79,7 +79,7 @@ class MeshActions(private val fragment: Fragment) {
                     ctx.toast("Imported ${mesh.triangleCount} triangles")
                     ctx.startActivity(ViewerActivity.intent(ctx, dest))
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 dest.delete()
                 fragment.runOnView { ctx.toast("Import failed: ${e.message}", long = true) }
             }

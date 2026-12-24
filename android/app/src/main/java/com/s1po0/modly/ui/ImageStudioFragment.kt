@@ -101,7 +101,7 @@ class ImageStudioFragment : Fragment() {
                 val bmp = Storage.loadBitmapDownscaled(ctx, uri, maxDim = 2048)
                     ?: throw IllegalStateException("Could not decode image")
                 runOnView { replaceBitmap(bmp, clearUndo = true); statusText.text = "Loaded ${AppState.studioSourceName} (${bmp.width}×${bmp.height})" }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView { statusText.text = "Load failed: ${e.message}" }
             }
         }
@@ -114,7 +114,7 @@ class ImageStudioFragment : Fragment() {
                 val bmp = Storage.loadBitmapDownscaled(file, maxDim = 2048)
                     ?: throw IllegalStateException("Could not decode image")
                 runOnView { replaceBitmap(bmp, clearUndo = true); statusText.text = "Loaded ${file.name} (${bmp.width}×${bmp.height})" }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView { statusText.text = "Load failed: ${e.message}" }
             }
         }
@@ -154,7 +154,7 @@ class ImageStudioFragment : Fragment() {
                     imageView.setImageBitmap(next)
                     statusText.text = "$label · ${next.width}×${next.height}"
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView { statusText.text = "Operation failed: ${e.message}" }
             }
         }
@@ -198,7 +198,7 @@ class ImageStudioFragment : Fragment() {
                         (activity as? MainActivity)?.showPage(MainActivity.PAGE_GENERATE)
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView { statusText.text = "Save failed: ${e.message}" }
             }
         }

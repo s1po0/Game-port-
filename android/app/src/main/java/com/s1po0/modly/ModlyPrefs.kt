@@ -24,6 +24,14 @@ class ModlyPrefs(context: Context) {
         get() = prefs.getString(KEY_LAST_MODEL, null)
         set(value) { prefs.edit().putString(KEY_LAST_MODEL, value).apply() }
 
+    var lastCrashSummary: String?
+        get() = prefs.getString(KEY_CRASH_SUMMARY, null)
+        set(value) { prefs.edit().putString(KEY_CRASH_SUMMARY, value).apply() }
+
+    var lastCrashTime: String?
+        get() = prefs.getString(KEY_CRASH_TIME, null)
+        set(value) { prefs.edit().putString(KEY_CRASH_TIME, value).apply() }
+
     var lastRemesh: String
         get() = prefs.getString(KEY_REMESH, "quad") ?: "quad"
         set(value) { prefs.edit().putString(KEY_REMESH, value).apply() }
@@ -34,5 +42,7 @@ class ModlyPrefs(context: Context) {
         private const val KEY_AUTOSPIN = "viewer_autorotate"
         private const val KEY_LAST_MODEL = "last_model_id"
         private const val KEY_REMESH = "last_remesh"
+        private const val KEY_CRASH_SUMMARY = "last_crash_summary"
+        private const val KEY_CRASH_TIME = "last_crash_time"
     }
 }

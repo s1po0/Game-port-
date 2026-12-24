@@ -78,6 +78,12 @@ format conversion, library, and an offline heightmap-relief generator.
 | Settings | ✅ Backend URL + test, collection, viewer auto-rotate, storage, about |
 | First-run setup / agent (Ollama) / updater | ❌ Desktop-only (setup wizard, local LLM agent, Electron updater) |
 
+## ئەگەر ئەپەکە وەستا (crash)
+
+وەشانی 0.1.1 هەڵەگرێکی crashـی هەیە: ئەگەر ئەپەکە بوەستێت، پەڕەیەکی "Modly stopped working" دەردەکەوێت
+بە هۆکاری هەڵەکە و دوگمەی Copy/Share بۆ ناردنی تەواوی logـەکە بۆم. هەروەها
+**Settings → Last crash log** هەڵە کۆتاییەکە هەڵدەگرێت. تکایە logـەکە بنێرە بۆ ئەوەی هەڵەکە بە ڕاستی بدۆزرێتەوە و چاک بکرێت.
+
 ## Offline (no PC needed)
 
 - **3D viewer** for `.glb`, `.gltf`, `.obj`, `.stl`, `.ply` — import from Files, or open the built-in sample torus-knot mesh.

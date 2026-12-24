@@ -118,7 +118,11 @@ class GenerateFragment : Fragment() {
         textureResSpinner.setSelection(1)
 
         view.findViewById<View>(R.id.gen_btn_pick).setOnClickListener {
-            pickImageLauncher.launch("image/*")
+            try {
+                pickImageLauncher.launch("image/*")
+            } catch (e: Throwable) {
+                requireContext().toast("Image picker failed: ${e.message}", long = true)
+            }
         }
         view.findViewById<View>(R.id.gen_btn_camera).setOnClickListener { launchCamera() }
         view.findViewById<View>(R.id.gen_btn_studio).setOnClickListener {
@@ -165,7 +169,7 @@ class GenerateFragment : Fragment() {
             try {
                 Storage.copyUriToFile(ctx, uri, dest)
                 runOnView { setSelectedImage(dest) }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView { toastShort("Could not read image: ${e.message}") }
             }
         }
@@ -178,7 +182,7 @@ class GenerateFragment : Fragment() {
         try {
             val uri = FileProvider.getUriForFile(ctx, "com.s1po0.modly.fileprovider", file)
             cameraLauncher.launch(uri)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             pendingCameraFile = null
             toastShort("Camera unavailable: ${e.message}")
         }
@@ -256,7 +260,7 @@ class GenerateFragment : Fragment() {
                         loadSchema(modelIds[modelSpinner.selectedItemPosition.coerceAtLeast(0)])
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView {
                     modelIds = listOf(FALLBACK_MODEL_ID)
                     setModelSpinner(listOf("SF3D — default (backend unreachable)"))
@@ -531,7 +535,7 @@ class GenerateFragment : Fragment() {
                     setGeneratingUI(false, "Done — opening in 3D viewer")
                     ctx.startActivity(ViewerActivity.intent(ctx, outFile))
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 if (!cancelled.get()) {
                     runOnView {
                         setGeneratingUI(false, "Failed: ${e.message}")
@@ -624,7 +628,7 @@ class GenerateFragment : Fragment() {
                     setGeneratingUI(false, "Relief ready: $base.glb (+ .stl for printing)")
                     ctx.startActivity(ViewerActivity.intent(ctx, glb))
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView {
                     setGeneratingUI(false, "Relief failed: ${e.message}")
                     toastShort("Relief failed: ${e.message}")

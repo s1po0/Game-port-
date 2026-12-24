@@ -70,7 +70,7 @@ class ViewerActivity : AppCompatActivity() {
                 }
                 contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                 postUi { Toast.makeText(this, "Exported .$format", Toast.LENGTH_LONG).show() }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 postUi { Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show() }
             }
         }
@@ -120,7 +120,7 @@ class ViewerActivity : AppCompatActivity() {
                         findViewById<Button>(R.id.viewer_btn_decimate).text = "Decimate"
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 postUi {
                     Toast.makeText(this, "Could not load mesh: ${e.message}", Toast.LENGTH_LONG).show()
                 }
@@ -212,12 +212,20 @@ class ViewerActivity : AppCompatActivity() {
             val mesh = currentMesh ?: run {
                 Toast.makeText(this, "Mesh still loading…", Toast.LENGTH_SHORT).show(); return@setOnClickListener
             }
+            if (mesh.vertexCount > 600_000) {
+                Toast.makeText(this, "Mesh too large to smooth on this phone (${mesh.vertexCount} verts). Decimate it first.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
             Toast.makeText(this, "Smoothing…", Toast.LENGTH_SHORT).show()
             executor.execute {
-                val smoothed = MeshIO.smooth(mesh, iterations = 2, lambda = 0.5f)
-                currentMesh = smoothed
-                glView.queueEvent { renderer?.setMesh(smoothed) }
-                postUi { Toast.makeText(this, "Smoothed (2 iterations)", Toast.LENGTH_SHORT).show() }
+                try {
+                    val smoothed = MeshIO.smooth(mesh, iterations = 2, lambda = 0.5f)
+                    currentMesh = smoothed
+                    glView.queueEvent { renderer?.setMesh(smoothed) }
+                    postUi { Toast.makeText(this, "Smoothed (2 iterations)", Toast.LENGTH_SHORT).show() }
+                } catch (e: Throwable) {
+                    postUi { Toast.makeText(this, "Smooth failed: ${e.message}", Toast.LENGTH_LONG).show() }
+                }
             }
         }
         findViewById<Button>(R.id.viewer_btn_decimate).setOnClickListener {
@@ -243,11 +251,15 @@ class ViewerActivity : AppCompatActivity() {
                         }
                     Toast.makeText(this, "Decimating to ~$target faces…", Toast.LENGTH_SHORT).show()
                     executor.execute {
-                        val out = MeshIO.decimate(mesh, target)
-                        currentMesh = out
-                        glView.queueEvent { renderer?.setMesh(out) }
-                        postUi {
-                            Toast.makeText(this, "Now ${out.triangleCount} triangles", Toast.LENGTH_LONG).show()
+                        try {
+                            val out = MeshIO.decimate(mesh, target)
+                            currentMesh = out
+                            glView.queueEvent { renderer?.setMesh(out) }
+                            postUi {
+                                Toast.makeText(this, "Now ${out.triangleCount} triangles", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: Throwable) {
+                            postUi { Toast.makeText(this, "Decimate failed: ${e.message}", Toast.LENGTH_LONG).show() }
                         }
                     }
                 }
@@ -274,7 +286,7 @@ class ViewerActivity : AppCompatActivity() {
                     val base = meshFile?.nameWithoutExtension ?: "modly_mesh"
                     try {
                         exportLauncher.launch("$base.$format")
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
                         pendingExportFormat = null
                         Toast.makeText(this, "Could not open file picker: ${e.message}", Toast.LENGTH_LONG).show()
                     }
@@ -330,7 +342,7 @@ class ViewerActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(intent, "Share mesh"))
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Toast.makeText(this, "Share failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }

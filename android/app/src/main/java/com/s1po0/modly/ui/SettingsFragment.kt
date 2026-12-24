@@ -1,5 +1,8 @@
 package com.s1po0.modly.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -12,6 +15,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import com.s1po0.modly.AppState
+import com.s1po0.modly.ModlyApplication
 import com.s1po0.modly.ModlyPrefs
 import com.s1po0.modly.R
 import com.s1po0.modly.net.ModlyApi
@@ -27,6 +31,7 @@ class SettingsFragment : Fragment() {
     private lateinit var testResult: TextView
     private lateinit var storageInfo: TextView
     private lateinit var aboutText: TextView
+    private lateinit var crashText: TextView
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -44,6 +49,7 @@ class SettingsFragment : Fragment() {
         autoRotateSwitch = view.findViewById(R.id.settings_autorotate)
         testResult = view.findViewById(R.id.settings_test_result)
         storageInfo = view.findViewById(R.id.settings_storage_info)
+        crashText = view.findViewById(R.id.settings_crash_text)
         aboutText = view.findViewById(R.id.settings_about_text)
 
         urlEdit.setText(prefs.backendUrl)
@@ -99,6 +105,48 @@ class SettingsFragment : Fragment() {
                 .setNegativeButton("Cancel", null)
                 .show()
         }
+        view.findViewById<View>(R.id.settings_btn_crash_copy).setOnClickListener {
+            val log = readCrashLog()
+            if (log == null) {
+                ctx.toast("No crash log recorded")
+            } else {
+                try {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Modly crash log", log))
+                    ctx.toast("Crash log copied — paste it to the developer", long = true)
+                } catch (e: Throwable) {
+                    ctx.toast("Copy failed: ${e.message}", long = true)
+                }
+            }
+        }
+        view.findViewById<View>(R.id.settings_btn_crash_share).setOnClickListener {
+            val log = readCrashLog()
+            if (log == null) {
+                ctx.toast("No crash log recorded")
+            } else {
+                try {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Modly Android crash log")
+                        putExtra(Intent.EXTRA_TEXT, log)
+                    }
+                    startActivity(Intent.createChooser(intent, "Share crash log"))
+                } catch (e: Throwable) {
+                    ctx.toast("Share failed: ${e.message}", long = true)
+                }
+            }
+        }
+        view.findViewById<View>(R.id.settings_btn_crash_clear).setOnClickListener {
+            try {
+                ModlyApplication.latestCrashFile(ctx)?.delete()
+                ModlyApplication.crashLogDir(ctx).listFiles()?.forEach { it.delete() }
+            } catch (_: Throwable) {
+            }
+            prefs.lastCrashSummary = null
+            prefs.lastCrashTime = null
+            refreshCrashInfo()
+            ctx.toast("Crash log cleared")
+        }
         view.findViewById<View>(R.id.settings_btn_upstream).setOnClickListener {
             openUrl("https://github.com/lightningpixel/modly")
         }
@@ -106,11 +154,35 @@ class SettingsFragment : Fragment() {
             openUrl("https://github.com/s1po0/Game-port-")
         }
         refreshStorageInfo()
+        refreshCrashInfo()
     }
 
     override fun onResume() {
         super.onResume()
         refreshStorageInfo()
+        refreshCrashInfo()
+    }
+
+    private fun readCrashLog(): String? {
+        val ctx = requireContext()
+        return try {
+            ModlyApplication.latestCrashFile(ctx)?.readText()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun refreshCrashInfo() {
+        if (!::crashText.isInitialized) return
+        val ctx = requireContext()
+        val prefs = ModlyPrefs(ctx)
+        val summary = prefs.lastCrashSummary
+        val log = readCrashLog()
+        crashText.text = when {
+            log != null -> (summary ?: "Crash recorded") + "\n\n" + log.take(2500)
+            summary != null -> summary
+            else -> "No crash recorded. If the app ever stops, the error will appear here — tap Copy/Share and send it to the developer."
+        }
     }
 
     override fun onDestroy() {

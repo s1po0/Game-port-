@@ -59,7 +59,7 @@ class LibraryFragment : Fragment() {
         val ctx = requireContext()
         val files = try {
             Storage.listMeshFiles(ctx)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             emptyList()
         }
         adapter = MeshAdapter(
@@ -168,7 +168,7 @@ class LibraryFragment : Fragment() {
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
             return try {
                 BitmapFactory.decodeFile(file.absolutePath, opts)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 null
             }
         }

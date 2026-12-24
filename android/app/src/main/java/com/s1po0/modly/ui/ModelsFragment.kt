@@ -85,7 +85,7 @@ class ModelsFragment : Fragment() {
                         models.forEach { model -> box.addView(modelCard(model, api)) }
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnView {
                     statusText?.text = "Backend unreachable — showing the official catalogue"
                     box.removeAllViews()
@@ -119,7 +119,12 @@ class ModelsFragment : Fragment() {
             TextView(ctx).apply {
                 text = body
                 textSize = size
-                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                if (bold) {
+                    try {
+                        setTypeface(typeface ?: android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                    } catch (_: Throwable) {
+                    }
+                }
                 setTextColor(
                     resources.getColor(
                         if (dim) R.color.modly_text_dim else R.color.modly_text, null,

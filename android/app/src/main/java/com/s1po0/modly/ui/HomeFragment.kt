@@ -92,7 +92,7 @@ class HomeFragment : Fragment() {
                             "• $label — ${run.status}"
                         }
                     }
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                 }
             }
             val finalRuns = runsText
@@ -116,7 +116,7 @@ class HomeFragment : Fragment() {
         val ctx = requireContext()
         val files = try {
             Storage.listMeshFiles(ctx).take(6)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             emptyList()
         }
         val box = recentsBox ?: return
@@ -148,7 +148,7 @@ class HomeFragment : Fragment() {
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         return try {
             BitmapFactory.decodeFile(file.absolutePath, opts)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             null
         }
     }

@@ -74,8 +74,16 @@ object Storage {
         var sample = 1
         while (max(boundsSize(bounds.outWidth, sample), boundsSize(bounds.outHeight, sample)) > maxDim) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bmp = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
-        return scaleToMaxDim(bmp, maxDim, recycleSource = true)
+        val bmp = try {
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        return try {
+            scaleToMaxDim(bmp, maxDim, recycleSource = true)
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     fun loadBitmapDownscaled(context: Context, uri: Uri, maxDim: Int = 2048): Bitmap? {
@@ -85,9 +93,16 @@ object Storage {
         var sample = 1
         while (max(boundsSize(bounds.outWidth, sample), boundsSize(bounds.outHeight, sample)) > maxDim) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-            ?: return null
-        return scaleToMaxDim(bmp, maxDim, recycleSource = true)
+        val bmp = try {
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        return try {
+            scaleToMaxDim(bmp, maxDim, recycleSource = true)
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun boundsSize(size: Int, sample: Int): Int = size / sample
