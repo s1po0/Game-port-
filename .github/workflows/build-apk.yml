@@ -98,13 +98,24 @@ jobs:
             android/app/build/test-results/**
           if-no-files-found: warn
 
-      - name: Post failure log tail as a commit comment
+      - name: Post failure log tail as an issue (diagnostics)
         if: failure()
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ ! -f gradle-test.log ] && [ ! -f gradle-build.log ]; then exit 0; fi
-          cat gradle-test.log gradle-build.log 2>/dev/null | tail -c 6000 \
-            | jq -Rs '{body: ("Build failed — last log lines:\n```\n" + . + "\n```")}' > /tmp/comment-body.json
-          gh api -X POST "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" --input /tmp/comment-body.json || true
+          cat gradle-test.log gradle-build.log 2>/dev/null > /tmp/all.log || true
+          {
+            echo "Automated CI failure report for ${{ github.sha }} (run ${{ github.run_id }})."
+            echo
+            echo "## Error lines"
+            echo '```'
+            grep -n "^e: \|error:\|FAILED\|What went wrong\|AssertionError\|FAILURE:" /tmp/all.log | head -n 150 || true
+            echo '```'
+            echo
+            echo "## Log tail"
+            echo '```'
+            tail -c 3500 /tmp/all.log || true
+            echo '```'
+          } > /tmp/issue-body.md
+          gh issue create --title "CI failure ${{ github.sha }} run ${{ github.run_id }}" --body-file /tmp/issue-body.md || true
