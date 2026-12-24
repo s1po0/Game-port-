@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/modly_bg"
-    android:fillViewport="true">
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -82,7 +88,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Engine — where the AI runs"
+            android:text="1 · Engine — where the AI runs"
             android:textColor="@color/modly_accent_light"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -112,13 +118,28 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Cloud model — pick here (FREE · Hugging Face) · مۆدێلی کلاود لێرە هەڵبژێرە"
+                android:text="2 · Cloud model — pick here (FREE · Hugging Face)"
                 android:textColor="@color/modly_accent_light"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
             <Spinner
                 android:id="@+id/gen_cloud_model_spinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="3 · Quality — High = most detailed"
+                android:textColor="@color/modly_accent_light"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/gen_quality_spinner"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp" />
@@ -132,20 +153,6 @@
                 android:textColor="@color/modly_text_dim"
                 android:textSize="12sp" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Quality mode — دوخی کوالێتی"
-                android:textColor="@color/modly_accent_light"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <Spinner
-                android:id="@+id/gen_quality_spinner"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp" />
         </LinearLayout>
 
         <TextView
@@ -289,6 +296,26 @@
             android:textColor="@color/modly_text"
             android:textColorHint="@color/modly_text_dim" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="AI generation needs the Modly backend on your PC (GPU). Start it with --host 0.0.0.0 (see Settings → How to connect). The relief tool works fully offline on this phone: it turns image brightness into a printable 3D plate — it is not AI reconstruction."
+            android:textColor="@color/modly_text_dim"
+            android:textSize="12sp" />
+    </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/modly_surface"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp">
+
         <ProgressBar
             android:id="@+id/gen_progress"
             style="?android:attr/progressBarStyleHorizontal"
@@ -340,12 +367,5 @@
                 android:text="On-device relief" />
         </LinearLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="AI generation needs the Modly backend on your PC (GPU). Start it with --host 0.0.0.0 (see Settings → How to connect). The relief tool works fully offline on this phone: it turns image brightness into a printable 3D plate — it is not AI reconstruction."
-            android:textColor="@color/modly_text_dim"
-            android:textSize="12sp" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

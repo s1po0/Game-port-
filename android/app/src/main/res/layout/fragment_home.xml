@@ -60,7 +60,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Generate with the Modly AI backend on your PC, view and edit meshes on your phone, or try the on-device relief tool."
+            android:text="Make a detailed colored 3D model from a photo — free cloud AI, no setup, no API. Or view, edit and export meshes."
             android:textColor="@color/modly_text_dim"
             android:textSize="14sp" />
 
@@ -150,6 +150,58 @@
                 android:layout_columnWeight="1"
                 android:layout_margin="4dp"
                 android:text="Sample mesh" />
+        </GridLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:text="3D Skills"
+            android:textColor="@color/modly_text"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <GridLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:columnCount="2">
+
+            <Button
+                android:id="@+id/home_skill_photo"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:text="Photo → 3D (AI)" />
+
+            <Button
+                android:id="@+id/home_skill_relief"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:text="Photo → Relief" />
+
+            <Button
+                android:id="@+id/home_skill_view"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:text="View / Edit 3D" />
+
+            <Button
+                android:id="@+id/home_skill_import"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:text="Import GLB / OBJ" />
         </GridLayout>
 
         <TextView

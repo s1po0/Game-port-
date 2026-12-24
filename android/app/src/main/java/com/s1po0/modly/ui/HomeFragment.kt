@@ -55,6 +55,18 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.home_btn_sample).setOnClickListener {
             meshActions.openSample()
         }
+        view.findViewById<View>(R.id.home_skill_photo).setOnClickListener {
+            (activity as? MainActivity)?.showPage(MainActivity.PAGE_GENERATE)
+        }
+        view.findViewById<View>(R.id.home_skill_relief).setOnClickListener {
+            (activity as? MainActivity)?.showPage(MainActivity.PAGE_GENERATE)
+        }
+        view.findViewById<View>(R.id.home_skill_view).setOnClickListener {
+            (activity as? MainActivity)?.showPage(MainActivity.PAGE_LIBRARY)
+        }
+        view.findViewById<View>(R.id.home_skill_import).setOnClickListener {
+            meshActions.launchImport()
+        }
         // Card tap goes to Settings (where the backend URL lives).
         view.findViewById<View>(R.id.home_backend_card).setOnClickListener {
             (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)

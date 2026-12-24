@@ -186,12 +186,12 @@ class GenerateFragment : Fragment() {
         qualitySpinner.adapter = ArrayAdapter(
             ctx,
             android.R.layout.simple_spinner_dropdown_item,
-            listOf("Normal — faster", "High — most detailed (slower)"),
+            listOf("High — most detailed (recommended)", "Normal — faster"),
         )
-        qualitySpinner.setSelection(if (prefs.qualityMode == "normal") 0 else 1)
+        qualitySpinner.setSelection(if (prefs.qualityMode == "normal") 1 else 0)
         qualitySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                prefs.qualityMode = if (pos == 0) "normal" else "high"
+                prefs.qualityMode = if (pos == 0) "high" else "normal"
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
@@ -235,7 +235,7 @@ class GenerateFragment : Fragment() {
                 cloudModelSpinner.setSelection(pos)
             }
             if (::qualitySpinner.isInitialized) {
-                val qPos = if (prefs.qualityMode == "normal") 0 else 1
+                val qPos = if (prefs.qualityMode == "normal") 1 else 0
                 if (qualitySpinner.selectedItemPosition != qPos) qualitySpinner.setSelection(qPos)
             }
             updateCloudModelHint(prefs)
@@ -704,11 +704,11 @@ class GenerateFragment : Fragment() {
         if (!::cloudModelHint.isInitialized) return
         // No API/token anywhere in the app: generation is always anonymous.
         cloudModelHint.text = when (prefs.cloudModel) {
-            "triposg" -> "TripoSG — very detailed shape + texture. No setup needed: pick photo → Generate. تریپۆ SG: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
-            "sf3d" -> "SF3D — colored, fast, less detail. No setup needed. SF3D بە ڕەنگەوە کار دەکات، هیچ دانانێک ناوێت."
-            "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no color. No setup needed. هونیوان وردترین شێوە دەدات بەڵام بێ ڕەنگە."
-            "trellis2" -> "TRELLIS.2 — strongest detail + color. No setup needed: pick photo → Generate. تریلیس٢ بەهێزترینە، هیچ دانانێک ناوێت."
-            else -> "TRELLIS — most detailed free model, closest to your photo. No setup needed (free server: about 1/day, then SF3D auto). تریلیس خۆڕاییە و وردترینە، هیچ دانانێک ناوێت."
+            "trellis2" -> "TRELLIS.2 — strongest. Falls back to free TRELLIS, then SF3D, if busy."
+            "triposg" -> "TripoSG — detailed shape + texture. Falls back to TRELLIS, then SF3D, if busy."
+            "sf3d" -> "SF3D — colored, fastest, less detail."
+            "hunyuan21" -> "Hunyuan3D — most detailed shape, no color."
+            else -> "TRELLIS — most detailed free + colored. Recommended."
         }
     }
 
