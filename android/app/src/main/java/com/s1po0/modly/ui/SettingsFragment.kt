@@ -1,5 +1,7 @@
 package com.s1po0.modly.ui
 
+import android.widget.ScrollView
+
 import android.widget.ArrayAdapter
 
 import android.widget.AdapterView
@@ -29,6 +31,11 @@ import com.s1po0.modly.net.ModlyApi
 import com.s1po0.modly.util.Storage
 import java.util.concurrent.Executors
 
+/** One-shot flag: when set, Settings scrolls to and focuses the HF token field. */
+object SettingsFocus {
+    var tokenOnNextShow: Boolean = false
+}
+
 class SettingsFragment : Fragment() {
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -42,6 +49,7 @@ class SettingsFragment : Fragment() {
     private lateinit var hfTokenEdit: EditText
     private lateinit var hfSpaceEdit: EditText
     private lateinit var hfResult: TextView
+    private var scrollView: ScrollView? = null
     private lateinit var cloudModelSpinner: Spinner
     private var currentCloudModel: String = "hunyuan21"
     private var cloudModelReady: Boolean = false
@@ -66,6 +74,7 @@ class SettingsFragment : Fragment() {
         hfTokenEdit = view.findViewById(R.id.settings_hf_token)
         hfSpaceEdit = view.findViewById(R.id.settings_hf_space)
         hfResult = view.findViewById(R.id.settings_hf_result)
+        scrollView = view as? ScrollView
         cloudModelSpinner = view.findViewById(R.id.settings_cloud_model)
         hfTokenEdit.setText(prefs.hfToken)
         currentCloudModel = if (prefs.cloudModel == "trellis2") "trellis2" else "hunyuan21"
@@ -203,6 +212,8 @@ class SettingsFragment : Fragment() {
                 "Saved. In Generate, choose Engine = Cloud. Tap Test cloud to verify."
             }
             ctx.toast("Cloud settings saved")
+            // Immediately verify so the user sees the token was accepted.
+            view.findViewById<View>(R.id.settings_btn_hf_test).performClick()
         }
         view.findViewById<View>(R.id.settings_btn_hf_tokens).setOnClickListener {
             openUrl("https://huggingface.co/settings/tokens")
@@ -251,8 +262,38 @@ class SettingsFragment : Fragment() {
     private fun cloudModelValue(): String =
         if (::cloudModelSpinner.isInitialized && cloudModelSpinner.selectedItemPosition == 1) "trellis2" else currentCloudModel
 
+    override fun onPause() {
+        super.onPause()
+        // Auto-save cloud fields so a pasted token is never lost by
+        // forgetting to tap Save.
+        try {
+            if (::hfTokenEdit.isInitialized && ::hfSpaceEdit.isInitialized) {
+                val prefs = ModlyPrefs(requireContext())
+                val model = cloudModelValue()
+                prefs.cloudModel = model
+                saveSpaceUrlFor(prefs, model, hfSpaceEdit.text.toString().trim())
+                prefs.hfToken = hfTokenEdit.text.toString().trim()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun focusTokenField() {
+        val edit = hfTokenEdit
+        edit.post {
+            scrollView?.smoothScrollTo(0, (edit.top - 48).coerceAtLeast(0))
+            edit.requestFocus()
+            val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+            imm?.showSoftInput(edit, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        if (SettingsFocus.tokenOnNextShow) {
+            SettingsFocus.tokenOnNextShow = false
+            focusTokenField()
+        }
         refreshStorageInfo()
         refreshCrashInfo()
     }

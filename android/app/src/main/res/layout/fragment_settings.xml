@@ -143,6 +143,14 @@
             android:textColorHint="@color/modly_text_dim" />
 
         <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="تۆکنی خۆڕاییەکەت لێرە پەیست بکە — تەنها یەک جارە و ئەپەکە خۆی هەڵی دەگرێت. لە «Get a free token»ـەوە بەدەستی دەهێنیت (٢ خولەک، پارە نییە)."
+            android:textColor="@color/modly_text_dim"
+            android:textSize="12sp" />
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"

@@ -643,6 +643,7 @@ class GenerateFragment : Fragment() {
                         "یان دەتوانیت ئێستا بە Hunyuan3D بەردەوام بیت — بێ تۆکن کار دەکات بەڵام بێ ڕەنگە.",
                 )
                 .setPositiveButton("تۆکنی خۆڕایی زیاد بکە (Settings)") { _, _ ->
+                    SettingsFocus.tokenOnNextShow = true
                     (activity as? MainActivity)?.showPage(MainActivity.PAGE_SETTINGS)
                 }
                 .setNegativeButton("Hunyuan3D بەکاربێنە ئێستا") { _, _ ->
