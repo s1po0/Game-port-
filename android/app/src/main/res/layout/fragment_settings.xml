@@ -108,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO links (internet needed). Models: TRELLIS.2 = strongest with color (free token); TripoSG = very detailed shape + texture (free token); SF3D = colored, no token; Hunyuan3D = most detailed shape, no token (no color). With no token, TRELLIS.2/TripoSG automatically use SF3D. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
+            android:text="No PC? Just press Generate — Cloud AI works with NO setup, NO API, NO links (internet needed). Models: TRELLIS.2 = strongest detail + color; TripoSG = very detailed shape + texture; SF3D = colored, fast; Hunyuan3D = most detailed shape, no color. بێ هیچ ڕێکخستنێک کار دەکات: تەنها وێنە هەڵبژێرە و Generate دابگرە."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
 
@@ -128,12 +128,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:visibility="gone"
             android:text="Hugging Face token (free)"
             android:textColor="@color/modly_text"
             android:textSize="14sp" />
 
         <EditText
             android:id="@+id/settings_hf_token"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -146,6 +148,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:visibility="gone"
             android:text="تۆکنی خۆڕاییەکەت لێرە پەیست بکە — تەنها یەک جارە و ئەپەکە خۆی هەڵی دەگرێت. لە «Get a free token»ـەوە بەدەستی دەهێنیت (٢ خولەک، پارە نییە)."
             android:textColor="@color/modly_text_dim"
             android:textSize="12sp" />
@@ -154,12 +157,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:visibility="gone"
             android:text="GPU Space URL (advanced — leave default)"
             android:textColor="@color/modly_text"
             android:textSize="14sp" />
 
         <EditText
             android:id="@+id/settings_hf_space"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -172,7 +177,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <Button
                 android:id="@+id/settings_btn_hf_tokens"
@@ -194,6 +200,7 @@
 
         <Button
             android:id="@+id/settings_btn_hf_save"
+            android:visibility="gone"
             style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -202,6 +209,7 @@
 
         <TextView
             android:id="@+id/settings_hf_result"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

@@ -88,10 +88,10 @@ class SettingsFragment : Fragment() {
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
             listOf(
-                "TRELLIS.2 — strongest (best detail + color, free token)",
-                "TripoSG — very detailed shape + texture (free token)",
-                "SF3D — colored, no token (less detail)",
-                "Hunyuan3D 2.1 — most detailed shape, no color (no token)",
+                "TRELLIS.2 — strongest detail + color",
+                "TripoSG — very detailed shape + texture",
+                "SF3D — colored, fast (less detail)",
+                "Hunyuan3D 2.1 — most detailed shape, no color",
             ),
         )
         cloudModelSpinner.setSelection(

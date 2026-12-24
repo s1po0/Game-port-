@@ -34,8 +34,13 @@ class ModlyPrefs(context: Context) {
 
     /** Free Hugging Face token for the cloud Space (stored only on this device). */
     var hfToken: String
-        get() = prefs.getString(KEY_HF_TOKEN, "").orEmpty()
-        set(value) { prefs.edit().putString(KEY_HF_TOKEN, value.trim()).apply() }
+        get() = prefs.getString(KEY_HF_TOKEN, "").orEmpty().trim()
+        set(value) {
+            // Synchronous commit() + strip ALL whitespace: a pasted token
+            // with a stray space/newline must still count as present, and
+            // the value must survive even if the app is killed right after.
+            prefs.edit().putString(KEY_HF_TOKEN, value.replace(Regex("\\s"), "")).commit()
+        }
 
     var hfSpaceUrl: String
         get() = prefs.getString(KEY_HF_SPACE, "").orEmpty()

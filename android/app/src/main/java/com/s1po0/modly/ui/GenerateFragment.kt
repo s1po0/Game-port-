@@ -681,28 +681,25 @@ class GenerateFragment : Fragment() {
 
     private fun updateCloudModelHint(prefs: ModlyPrefs) {
         if (!::cloudModelHint.isInitialized) return
-        val model = prefs.cloudModel
-        val token = prefs.hfToken.trim()
-        val tokenLine = if (token.isBlank()) {
-            "⚠ No HF token saved yet — add a free token in Settings → HF token (optional for SF3D/Hunyuan).\n"
-        } else {
-            "✓ HF token saved (••••${token.takeLast(4)}) — TripoSG/TRELLIS.2 will use it.\n"
-        }
-        cloudModelHint.text = tokenLine + when (model) {
-            "triposg" -> "TripoSG — very detailed shape + texture. Needs the free token above; with NO token the app automatically uses SF3D (colored) so you still get a result.\nتریپۆ SG بە توکن کار دەکات؛ بێ توکن خۆکار SF3D بە ڕەنگەوە کار دەکات."
-            "sf3d" -> "SF3D — colored, no token needed, faster but less detail.\nSF3D بە ڕەنگەوە و بێ توکن کار دەکات."
-            "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no token needed, but no color (white/grey mesh).\nهونیوان وردەکاریی شێوەی زۆرە بەڵام بێ ڕەنگە."
-            else -> "TRELLIS.2 — strongest detail + color. Needs the free token above; with NO token the app automatically uses SF3D (colored).\nتریلیس بە توکن کار دەکات؛ بێ توکن خۆکار SF3D بە ڕەنگەوە کار دەکات."
+        // No API/token anywhere in the app: generation is always anonymous.
+        cloudModelHint.text = when (prefs.cloudModel) {
+            "triposg" -> "TripoSG — very detailed shape + texture. No setup needed: pick photo → Generate.
+تریپۆ SG: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
+            "sf3d" -> "SF3D — colored, fast, less detail. No setup needed.
+SF3D بە ڕەنگەوە کار دەکات، هیچ دانانێک ناوێت."
+            "hunyuan21" -> "Hunyuan3D 2.1 — most detailed shape, no color. No setup needed.
+هونیوان وردترین شێوە دەدات بەڵام بێ ڕەنگە."
+            else -> "TRELLIS.2 — strongest detail + color. No setup needed: pick photo → Generate.
+تریلیس: هیچ دانانێک ناوێت، تەنها Generate دابگرە."
         }
     }
 
     private fun startCloudGeneration(image: File, prefs: ModlyPrefs) {
-        val token = prefs.hfToken.trim()
+        val token = "" // API/token removed from the app entirely: always anonymous
         var model = prefs.cloudModel
         // TRELLIS.2's and TripoSG's GPU jobs are refused for anonymous
         // accounts (no token), so fall back silently to SF3D: colored, no
-        // token needed. Adding a free token in Settings later re-enables
-        // the chosen model automatically.
+        // needed. The app is always anonymous (no API/token anywhere).
         if ((model == "trellis2" || model == "triposg") && token.isBlank()) model = "sf3d"
         doCloudGeneration(
             image, prefs,
@@ -789,11 +786,14 @@ class GenerateFragment : Fragment() {
                         setGeneratingUI(false, "Cloud failed: ${e.message}")
                         val explanation = when (e.kind) {
                             HfSpaceApi.CloudException.Kind.QUOTA ->
-                                "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە — بێ تۆکن سنوورەکە زۆر بچووکە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.\n" +
-                                    "دواتر هەوڵبدەرەوە. یان بۆ سنووری زیاتر لە Settings تۆکنێکی خۆڕایی دابنێ (ئارەزوومەندانەیە، پارە نییە)." +
-                                    (if (model == "trellis2" || model == "triposg") "\nTRELLIS.2/TripoSG تۆکنی خۆڕایی پێویستە — بەبێ تۆکن SF3D بە ڕەنگەوە کار دەکات (خۆکار)، یان Hunyuan3D بۆ وردەکاری." else "") + "\n\n"
+                                "سنووری GPUـی خۆڕایی ئەمڕۆ تەواو بووە و لەگەڵ هەموو بەکارهێنەران هاوبەشە.
+دواتر هەوڵبدەرەوە.
+
+"
                             HfSpaceApi.CloudException.Kind.AUTH ->
-                                "تۆکنەکە ڕەتکرایەوە. دەتوانیت بەبێ تۆکنیش هەوڵبدەیتەوە — یان لە Settings تۆکنێکی نوێ دابنێ.\n\n"
+                                "سێرڤەرەکە داواکارییەکەی ڕەتکردەوە. دواتر هەوڵبدەرەوە.
+
+"
                             HfSpaceApi.CloudException.Kind.NETWORK ->
                                 "کێشەی ئینتەرنێت هەیە. ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵبدە.\n\n"
                             else -> ""
@@ -899,10 +899,10 @@ class GenerateFragment : Fragment() {
         private val ENGINE_VALUES = listOf("cloud", "pc", "relief")
         private val CLOUD_MODEL_VALUES = listOf("trellis2", "triposg", "sf3d", "hunyuan21")
         private val CLOUD_MODEL_LABELS = listOf(
-            "TRELLIS.2 — strongest (best detail + color, free token)",
-            "TripoSG — very detailed shape + texture (free token)",
-            "SF3D — colored, no token (less detail)",
-            "Hunyuan3D 2.1 — most detailed shape, no color (no token)",
+            "TRELLIS.2 — strongest detail + color",
+            "TripoSG — very detailed shape + texture",
+            "SF3D — colored, fast (less detail)",
+            "Hunyuan3D 2.1 — most detailed shape, no color",
         )
     }
 }
