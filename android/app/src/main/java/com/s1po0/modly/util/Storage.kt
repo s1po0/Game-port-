@@ -12,7 +12,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** App-private storage layout: files/meshes/**, files/images/**. */
+/** App-private storage layout: meshes and images folders under filesDir. */
 object Storage {
 
     fun meshesDir(context: Context): File = File(context.filesDir, "meshes").apply { mkdirs() }

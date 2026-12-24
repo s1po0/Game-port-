@@ -75,7 +75,7 @@ class ModlyApi(baseUrlRaw: String) {
         return try {
             val body = readBody(conn)
             val obj = MiniJson.parse(body).jsonObj()
-            obj?.get("service").jsonString() == "modly" && obj["status"].jsonString() == "ok"
+            obj?.get("service").jsonString() == "modly" && obj?.get("status").jsonString() == "ok"
         } catch (e: Exception) {
             false
         } finally {

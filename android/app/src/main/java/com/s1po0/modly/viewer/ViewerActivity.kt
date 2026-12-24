@@ -450,7 +450,7 @@ class MeshRenderer(initialMesh: MeshData) : GLSurfaceView.Renderer {
         if (program == 0) return
         if (autoRotate) yaw += 0.35f
 
-        val proj = perspective(45.0, aspect.toDouble(), 0.1, 100.0)
+        val proj = Mat4.perspective(45.0, aspect.toDouble(), 0.1, 100.0)
         var model = Mat4.multiply(Mat4.rotY(yaw), Mat4.rotX(pitch))
         model = Mat4.multiply(Mat4.translation(panX, panY, -zoom), model)
         val mvp = Mat4.multiply(proj, model)

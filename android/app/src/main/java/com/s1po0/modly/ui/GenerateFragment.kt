@@ -388,7 +388,7 @@ class GenerateFragment : Fragment() {
         }
     }
 
-    private fun collectParams(): Map<String, Any?> {
+    private fun collectParams(): MutableMap<String, Any?> {
         val out = LinkedHashMap<String, Any?>()
         for ((id, getter) in paramGetters) {
             try {
