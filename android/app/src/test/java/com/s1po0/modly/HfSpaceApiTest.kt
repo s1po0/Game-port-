@@ -12,7 +12,7 @@ class HfSpaceApiTest {
         val named = listOf("\"FILE\"", "30", "5")
         val types = mapOf(10 to "image", 11 to "state", 12 to "slider", 13 to "state", 14 to "number")
         val json = HfSpaceApi.buildJoinData(named, listOf(10, 11, 12, 13, 14), types)
-        assertEquals("[\"FILE\",null,\"30\",null,\"5\"]", json)
+        assertEquals("[\"FILE\",null,30,null,5]", json)
     }
 
     @Test
