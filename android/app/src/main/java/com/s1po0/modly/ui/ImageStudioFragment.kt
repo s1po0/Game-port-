@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import com.s1po0.modly.AppState
@@ -31,8 +32,13 @@ class ImageStudioFragment : Fragment() {
     private lateinit var imageView: ImageView
     private lateinit var statusText: TextView
 
-    private val pickLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) loadFromUri(uri)
+    private lateinit var pickLauncher: ActivityResultLauncher<String>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pickLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+            if (uri != null && isAdded) loadFromUri(uri)
+        }
     }
 
     override fun onCreateView(

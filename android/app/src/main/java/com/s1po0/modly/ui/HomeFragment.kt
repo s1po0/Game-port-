@@ -19,6 +19,11 @@ import java.util.concurrent.Executors
 class HomeFragment : Fragment() {
 
     private val meshActions = MeshActions(this)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        meshActions.register()
+    }
     private val executor = Executors.newSingleThreadExecutor()
     private var statusText: TextView? = null
     private var hintText: TextView? = null

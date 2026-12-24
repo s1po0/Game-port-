@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
@@ -69,16 +70,25 @@ class GenerateFragment : Fragment() {
     private lateinit var remeshQuad: RadioButton
     private lateinit var remeshTriangle: RadioButton
 
-    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) importImageUri(uri)
-    }
-    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) {
-            pendingCameraFile?.let { f ->
-                if (f.exists() && f.length() > 0) setSelectedImage(f) else toastShort("Camera photo was empty")
-            }
+    private lateinit var pickImageLauncher: ActivityResultLauncher<String>
+    private lateinit var cameraLauncher: ActivityResultLauncher<Uri>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Register in onCreate (after attach, before STARTED). Registering at
+        // construction time leaves the launcher unregistered in the
+        // ActivityResultRegistry, so launch() throws "unregistered".
+        pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+            if (uri != null && isAdded) importImageUri(uri)
         }
-        pendingCameraFile = null
+        cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+            if (ok && isAdded) {
+                pendingCameraFile?.let { f ->
+                    if (f.exists() && f.length() > 0) setSelectedImage(f) else toastShort("Camera photo was empty")
+                }
+            }
+            pendingCameraFile = null
+        }
     }
 
     override fun onCreateView(

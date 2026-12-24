@@ -2,6 +2,7 @@ package com.s1po0.modly.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import com.s1po0.modly.mesh.MeshGenerators
@@ -13,17 +14,23 @@ import java.util.concurrent.Executors
 
 /**
  * Shared "import a mesh file" + "open the sample mesh" actions used by Home
- * and Library. Instantiate as a fragment property so the activity-result
- * contract is registered at fragment creation time.
+ * and Library. Call [register] from the owning fragment's onCreate so the
+ * activity-result contract is registered after attach, before STARTED.
  */
 class MeshActions(private val fragment: Fragment) {
 
     private val executor = Executors.newSingleThreadExecutor()
 
-    val importLauncher = fragment.registerForActivityResult(
-        ActivityResultContracts.GetContent(),
-    ) { uri: Uri? ->
-        if (uri != null) importFromUri(uri)
+    lateinit var importLauncher: ActivityResultLauncher<String>
+        private set
+
+    /** Must be called from the owning fragment's onCreate (before STARTED). */
+    fun register() {
+        importLauncher = fragment.registerForActivityResult(
+            ActivityResultContracts.GetContent(),
+        ) { uri: Uri? ->
+            if (uri != null && fragment.isAdded) importFromUri(uri)
+        }
     }
 
     fun launchImport() {

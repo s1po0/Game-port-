@@ -22,6 +22,11 @@ import java.io.File
 class LibraryFragment : Fragment() {
 
     private val meshActions = MeshActions(this)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        meshActions.register()
+    }
     private var adapter: MeshAdapter? = null
     private var recycler: RecyclerView? = null
     private var emptyText: TextView? = null
