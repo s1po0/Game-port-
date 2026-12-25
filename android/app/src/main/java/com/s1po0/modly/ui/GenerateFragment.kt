@@ -1,5 +1,6 @@
 package com.s1po0.modly.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -21,6 +22,7 @@ import com.s1po0.modly.R
 import com.s1po0.modly.mesh.MeshData
 import com.s1po0.modly.mesh.MeshGenerators
 import com.s1po0.modly.mesh.MeshIO
+import com.s1po0.modly.net.BlenderMcpClient
 import com.s1po0.modly.net.HfSpaceApi
 import com.s1po0.modly.net.ModlyApi
 import com.s1po0.modly.util.ImageOps
@@ -151,10 +153,11 @@ class GenerateFragment : Fragment() {
                 "PC backend — your computer GPU · FREE (needs PC)",
                 "On-device relief — offline · FREE (no AI)",
                 "Procedural 3D — offline from photo · FREE, unlimited (colored)",
+                "Blender on phone (MCP) — offline, smooth detailed 3D · FREE",
             ),
         )
         val initialEngine = when (prefs.engine) {
-            "pc", "relief", "cloud", "procedural" -> prefs.engine
+            "pc", "relief", "cloud", "procedural", "blender" -> prefs.engine
             else -> "cloud"
         }
         engineSpinner.setSelection(ENGINE_VALUES.indexOf(initialEngine).coerceAtLeast(0))
@@ -537,6 +540,10 @@ class GenerateFragment : Fragment() {
                 startProceduralGeneration(image, prefs)
                 return
             }
+            "blender" -> {
+                startBlenderGeneration(image, prefs)
+                return
+            }
             "cloud" -> {
                 startCloudGeneration(image, prefs)
                 return
@@ -693,6 +700,7 @@ class GenerateFragment : Fragment() {
             "cloud" -> "DEFAULT · FREE · pick a photo, choose a cloud model BELOW, then press Generate (internet needed)."
             "relief" -> "FREE · fully offline on this phone: photo brightness becomes a 3D plate. Fast, but not AI — best for printing reliefs."
             "procedural" -> "OFFLINE · unlimited: builds a colored 3D model in code from your photo (silhouette + photo texture). No internet, no server."
+            "blender" -> "ON THIS PHONE · Blender smooths + subdivides the model via MCP, then it opens here. \u26a0 Clears the current Blender scene. One-time free Blender app install needed."
             else -> "FREE, unlimited on your own hardware: runs on your PC with desktop Modly. Needs the PC backend address in Settings. Model/Remesh options below apply."
         }
     }
@@ -992,6 +1000,121 @@ class GenerateFragment : Fragment() {
         }
     }
 
+    // ------------------------------------------------------------- Blender MCP
+
+    private fun startBlenderGeneration(image: File, prefs: ModlyPrefs) {
+        val ctx = requireContext()
+        if (!BlenderMcpClient.isBlenderInstalled(ctx)) {
+            AlertDialog.Builder(ctx)
+                .setTitle("Blender app not installed")
+                .setMessage(
+                    "This engine drives the free Blender app on THIS phone (MCP): " +
+                        "Blender smooths and subdivides the model, then it opens right here.\n\n" +
+                        "Press Download (about 251 MB, one time), install Blender, " +
+                        "open it once, then come back and press Generate.",
+                )
+                .setPositiveButton("Download Blender") { _, _ ->
+                    try {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse(BlenderMcpClient.APK_DOWNLOAD_URL),
+                            ),
+                        )
+                    } catch (_: Throwable) {
+                        toastShort("Could not open download page")
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return
+        }
+        cancelled.set(false)
+        setGeneratingUI(true, "Blender: building mesh from photo (offline)…", 15)
+        executor.execute {
+            var session: BlenderMcpClient.Session? = null
+            try {
+                val high = prefs.qualityMode != "normal"
+                val src = Storage.loadBitmapDownscaled(image, 1024)
+                    ?: throw IllegalStateException("Could not decode image")
+                val grid = scaledToMax(src, if (high) 144 else 112)
+                val mask = subjectMask(grid)
+                val w = grid.width; val h = grid.height
+                val argb = IntArray(w * h)
+                grid.getPixels(argb, 0, w, 0, 0, w, h)
+                val baseMesh = MeshGenerators.proceduralPhotoMesh(
+                    argb, w, h, mask, 100f, if (high) 34f else 24f,
+                )
+                if (grid !== src) grid.recycle()
+                src.recycle()
+                if (cancelled.get()) return@execute
+
+                val payload = BlenderMcpClient.encodeMeshPayload(baseMesh)
+                runOnView {
+                    setGeneratingUI(true, "Blender: opening Blender on this phone…", 30)
+                }
+                BlenderMcpClient.launchBlender(ctx)
+                session = BlenderMcpClient.waitReady(120_000) { sec ->
+                    if (!cancelled.get()) {
+                        runOnView {
+                            setGeneratingUI(
+                                true,
+                                "Blender: waiting for Blender MCP… ${sec}s (keep Blender open)",
+                                35,
+                            )
+                        }
+                    }
+                }
+                if (cancelled.get()) return@execute
+                runOnView {
+                    setGeneratingUI(true, "Blender: smoothing + detailing in Blender…", 55)
+                }
+                val script = BlenderMcpClient.enhanceScript(payload, subdivLevels = 1)
+                val args = "{\"code\":\"" + ModlyApi.escapeJson(script) + "\"}"
+                session.callTool("blender_execute", args)
+                if (cancelled.get()) return@execute
+                runOnView {
+                    setGeneratingUI(true, "Blender: exporting GLB back to Modly…", 80)
+                }
+                val exprArgs = "{\"code\":\"" +
+                    ModlyApi.escapeJson(BlenderMcpClient.downloadExpression()) +
+                    "\",\"expression\":true}"
+                val text = session.callTool("blender_execute", exprArgs)
+                val b64 = BlenderMcpClient.extractBase64(text)
+                val glb = java.util.Base64.getDecoder().decode(b64)
+                if (glb.isEmpty()) throw IllegalStateException("Blender exported an empty file")
+                val outDir = File(Storage.meshesDir(ctx), "cloud").apply { mkdirs() }
+                val dest = File(outDir, "blender_${System.currentTimeMillis()}.glb")
+                dest.writeBytes(glb)
+                try {
+                    val thumbBmp = Storage.loadBitmapDownscaled(image, maxDim = 512)
+                    if (thumbBmp != null) {
+                        Storage.saveBitmap(
+                            thumbBmp,
+                            File(Storage.imagesDir(ctx), dest.nameWithoutExtension + ".jpg"),
+                            Bitmap.CompressFormat.JPEG,
+                        )
+                        thumbBmp.recycle()
+                    }
+                } catch (_: Throwable) {
+                }
+                runOnView {
+                    setGeneratingUI(false, "تەواو بوو! — Done, opening in 3D viewer")
+                    ctx.startActivity(ViewerActivity.intent(ctx, dest))
+                }
+            } catch (e: Throwable) {
+                if (!cancelled.get()) {
+                    runOnView {
+                        setGeneratingUI(false, "Blender failed: ${e.message}")
+                        toastShort("Blender failed: ${e.message}")
+                    }
+                }
+            } finally {
+                session?.close()
+            }
+        }
+    }
+
     private fun startReliefDialog() {
         val ctx = requireContext()
         val image = AppState.selectedImageFile
@@ -1066,7 +1189,7 @@ class GenerateFragment : Fragment() {
     companion object {
         /** Upstream backend default (api/routers/generation.py model_id default). */
         private const val FALLBACK_MODEL_ID = "sf3d"
-        private val ENGINE_VALUES = listOf("cloud", "pc", "relief", "procedural")
+        private val ENGINE_VALUES = listOf("cloud", "pc", "relief", "procedural", "blender")
         private val CLOUD_MODEL_VALUES = listOf("trellis2", "trellis1", "triposg", "sf3d", "hunyuan21")
         private val CLOUD_MODEL_LABELS = listOf(
             "TRELLIS.2 — strongest detail + color",

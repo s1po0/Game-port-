@@ -7,6 +7,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- See the (unofficial) Blender Android app so the Blender MCP engine
+         can detect and launch it. -->
+    <queries>
+        <package android:name="org.blender.blender" />
+    </queries>
+
     <application
         android:name=".ModlyApplication"
         android:allowBackup="true"
