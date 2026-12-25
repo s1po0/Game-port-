@@ -47,8 +47,9 @@ class BlenderMcpPayloadTest {
         assertEquals(mesh.indices.size, bb.getInt(4))
         assertEquals(8 + mesh.vertexCount * 3 * 4 + mesh.indices.size * 4 + mesh.vertexCount * 3, raw.size)
         val fb = bb.asFloatBuffer()
-        assertEquals(mesh.positions[0], fb.get(0), 0.0001f)
-        assertEquals(mesh.positions[1], fb.get(1), 0.0001f)
+        // floats start after the 8-byte header => float index 2
+        assertEquals(mesh.positions[0], fb.get(2), 0.0001f)
+        assertEquals(mesh.positions[1], fb.get(3), 0.0001f)
     }
 
     @Test
