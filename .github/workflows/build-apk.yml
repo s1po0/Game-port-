@@ -73,7 +73,7 @@ jobs:
         run: |
           f="$RUNNER_TEMP/gradle.log"
           [ -f "$f" ] || { echo "::error::no gradle log"; exit 0; }
-          grep -n -E "What went wrong|error|FAILED|Could not|Caused by|No such|not found|cannot|Execution failed" "$f" | head -40 | while IFS= read -r l; do echo "::error::${l//$'\r'/}"; done
+          grep -n -E ": error|error: |What went wrong|Execution failed|FAILED" -A3 "$f" | grep -v "Downloaded" | head -60 | while IFS= read -r l; do echo "::error::${l//$'\r'/}"; done
           echo "--- tail ---"; tail -n 40 "$f" | while IFS= read -r l; do echo "::error::TAIL ${l//$'\r'/}"; done
 
       - name: Upload Gradle log
