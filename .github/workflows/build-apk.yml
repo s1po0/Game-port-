@@ -68,6 +68,14 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"
 
+      - name: Show build errors as annotations
+        if: failure()
+        run: |
+          f="$RUNNER_TEMP/gradle.log"
+          [ -f "$f" ] || { echo "::error::no gradle log"; exit 0; }
+          grep -n -E "What went wrong|error|FAILED|Could not|Caused by|No such|not found|cannot|Execution failed" "$f" | head -40 | while IFS= read -r l; do echo "::error::${l//$'\r'/}"; done
+          echo "--- tail ---"; tail -n 40 "$f" | while IFS= read -r l; do echo "::error::TAIL ${l//$'\r'/}"; done
+
       - name: Upload Gradle log
         if: always()
         uses: actions/upload-artifact@v4
