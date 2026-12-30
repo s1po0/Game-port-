@@ -37,6 +37,12 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Install glslang (upstream's CMake calls glslangValidator)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools
+          which glslangValidator
+
       - name: Fetch upstream at the pinned commit
         run: |
           git clone --no-checkout "$UPSTREAM" upstream
@@ -58,7 +64,17 @@ jobs:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          export PATH="$ANDROID_HOME/ndk/$NDK_VERSION/shader-tools/linux-x86_64:$PATH"
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Upload Gradle log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: ${{ runner.temp }}/gradle.log
+          if-no-files-found: ignore
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
