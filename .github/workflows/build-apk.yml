@@ -73,8 +73,15 @@ jobs:
         run: |
           f="$RUNNER_TEMP/gradle.log"
           [ -f "$f" ] || { echo "::error::no gradle log"; exit 0; }
-          grep -n -E ": error|error: |What went wrong|Execution failed|FAILED" -A3 "$f" | grep -v "Downloaded" | head -60 | while IFS= read -r l; do echo "::error::${l//$'\r'/}"; done
-          echo "--- tail ---"; tail -n 40 "$f" | while IFS= read -r l; do echo "::error::TAIL ${l//$'\r'/}"; done
+          { grep -n -E "FAILED:|: error|error:|undefined reference|ld\.lld|What went wrong" "$f" | head -12
+            echo "----- context -----"
+            n=$(grep -n -m1 -E "FAILED:|: error|error:" "$f" | cut -d: -f1 || true)
+            [ -n "$n" ] && sed -n "$((n>5?n-5:1)),$((n+25))p" "$f"
+          } > "$RUNNER_TEMP/errs.txt"
+          cut -c1-400 "$RUNNER_TEMP/errs.txt" | head -c 3500 > "$RUNNER_TEMP/errs2.txt"
+          cp "$RUNNER_TEMP/errs2.txt" "$GITHUB_STEP_SUMMARY" || true
+          msg=$(tr -d '\r' < "$RUNNER_TEMP/errs2.txt" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+          echo "::error::$msg"
 
       - name: Upload Gradle log
         if: always()
