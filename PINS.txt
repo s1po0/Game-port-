@@ -1,0 +1,256 @@
+Pins of the Sekiro port: every outside piece the builds take in.
+The scripts that use a piece hold the same numbers.
+SHA-256: checked by the script or by the app, unless the line says it was only measured. 
+Not listed: what Gradle takes from Maven (versions in the app base's gradle/libs.versions.toml and app/build.gradle).
+
+== The app (Android)
+
+Winlator-Ludashi (the app base)
+  version:     commit 3c19563f7c2ed1674d1008f41f9ce7f754fc75be
+  URL:         https://github.com/StevenMXZ/Winlator-Ludashi.git
+  SHA-256:     a Git commit is its own check
+  used by:     tools/android/sek_app_build.sh
+
+Linux system files (Winlator-Ludashi imagefs)
+  version:     imagefs v2, commit 6a08be6
+  URL:         https://raw.githubusercontent.com/stevenmx2/winlator-imagefs-v2/6a08be6ea2d142c7739707a1aa5bbe1fac2c4c75/imagefs.tar.zst.00
+               https://raw.githubusercontent.com/stevenmx2/winlator-imagefs-v2/6a08be6ea2d142c7739707a1aa5bbe1fac2c4c75/imagefs.tar.zst.01
+  SHA-256:     7838756e6a05c91afff68f4bf12aa2780f815877753f8dd354e203e99b9caf8a
+  used by:     patches/ludashi/0012-sek-runtime-downloads.patch (the app downloads it on the phone); tools/android/sek_app_build.sh
+
+Wine (Proton 11.0-7 ARM64EC)
+  version:     11.0-7 arm64ec
+  URL:         https://github.com/stevenmx2/winlator-imagefs-v2/releases/download/pnew2/proton-wine-11.0-7-arm64ec.wcp
+  SHA-256:     1ef0bb9efceb2278933b3fa2bfd374999b0d9a7c74045b67b9af8a9b5260f734
+  used by:     patches/ludashi/0012-sek-runtime-downloads.patch (the app downloads it on the phone); tools/android/sek_app_build.sh
+
+Windows folder template (Winlator-Ludashi)
+  version:     Winlator-Ludashi 3c19563
+  URL:         https://raw.githubusercontent.com/StevenMXZ/Winlator-Ludashi/3c19563f7c2ed1674d1008f41f9ce7f754fc75be/app/src/main/assets/container_pattern_common.tzst
+  SHA-256:     d725ac5a22ef60c73a848bef5cd67f73eaab1de71bbf2f6163ff12d5db91a6c4
+  used by:     patches/ludashi/0012-sek-runtime-downloads.patch (the app downloads it on the phone)
+
+Direct3D runtime DLLs (Winlator-Ludashi wincomponents)
+  version:     Winlator-Ludashi 3c19563
+  URL:         https://raw.githubusercontent.com/StevenMXZ/Winlator-Ludashi/3c19563f7c2ed1674d1008f41f9ce7f754fc75be/app/src/main/assets/wincomponents/direct3d.tzst
+  SHA-256:     149d55436e050bfa3fe8caf650cb97ddb2bc9fa99cd96869bd2bc4977b708fb5
+  used by:     patches/ludashi/0012-sek-runtime-downloads.patch (the app downloads it on the phone)
+
+OpenGL driver (Mesa Freedreno, Winlator-Ludashi build)
+  version:     Freedreno DRI3 dfa64af (release freedreno-dri3-dfa64af-10-1)
+  URL:         https://github.com/StevenMXZ/Freedreno/releases/download/freedreno-dri3-dfa64af-10-1/Freedreno-DRI3-dfa64af.zip
+  SHA-256:     38b1a84e14d9b1fbb6bd697918c4e952113c1f5dbdfd06bfcf8ff98adc75d4b9
+  used by:     patches/ludashi/0012-sek-runtime-downloads.patch (the app downloads it on the phone); tools/android/sek_app_build.sh
+
+OpenGL driver (Mesa Zink, Winlator-Ludashi build)
+  version:     Winlator-Ludashi 3c19563
+  URL:         https://raw.githubusercontent.com/StevenMXZ/Winlator-Ludashi/3c19563f7c2ed1674d1008f41f9ce7f754fc75be/app/src/main/assets/graphics_driver/opengl_zink.tzst
+  SHA-256:     e97297744874cf1eb85b8960981607f40672569eaf3b2a52aa09959607f63c0c
+  used by:     patches/ludashi/0012-sek-runtime-downloads.patch (the app downloads it on the phone)
+
+Turnip Gen8 V39-Patched (Adreno 8xx driver)
+  version:     StevenMXZ release v39
+  URL:         none in the script
+  SHA-256:     bd457b30f195cf93a334b5302c221b1b5cb59c79c485935decf95d560a38c8a2   (the script checks the first 16 digits)
+  used by:     tools/android/sek_app_assets.sh
+  note:        the script names no URL and checks the first 16 digits
+
+glslang (shader compiler for the app build)
+  version:     16.7.0
+  URL:         https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-windows-x86_64-release.zip
+  SHA-256:     33ac52645145fe2f31f4d7bd451d9b5b8843a38d43efb8945aab49cc9fe28ae1
+  used by:     tools/android/sek_app_build.sh
+
+adrenotools (submodule of the app base)
+  version:     commit 8483dfdaa2abf97ee89ad0e5f337e7b508550c6b
+  URL:         https://github.com/Pipetto-crypto/libadrenotools.git
+  SHA-256:     a Git commit is its own check
+  used by:     tools/android/sek_app_build.sh
+  note:        it pins its own submodule, linkernsbypass
+
+Gradle
+  version:     8.10.2
+  URL:         https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
+  SHA-256:     none
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+  note:        the wrapper keeps an unpacked copy in the user's Gradle folder; no hash is set
+
+Turnip 27.0.0 (the default Adreno driver)
+  version:     inside the app base
+  URL:         none in the script
+  SHA-256:     4dd5295cc99c4e41013efd4215eb89536030ddc91950273e25fea6bf13149f0a   (measured on a copy; no script checks it)
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+  note:        part of the pinned commit
+
+== DXVK and the FEX DLL (WSL builds)
+
+DXVK
+  version:     tag v2.7.1, commit c3dd74be6baec53786d4e064a572185b70347a17
+  URL:         https://github.com/doitsujin/dxvk.git
+  SHA-256:     a Git commit is its own check
+  used by:     tools/wsl/sek_build_dxvk_ec.sh
+  note:        the script pins the tag, not the commit
+
+llvm-mingw (compiler for ARM64EC)
+  version:     20261202
+  URL:         https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz
+  SHA-256:     a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b   (measured on a copy; no script checks it)
+  used by:     tools/wsl/sek_build_fex_ec.sh (DXVK uses the same)
+
+Snapdragon GSR 2 (shader source inside our DXVK patches)
+  version:     commit d926f074
+  URL:         https://github.com/SnapdragonStudios/snapdragon-gsr
+  SHA-256:     a Git commit is its own check
+  used by:     patches/dxvk/0005, tools/tup/upscale_head.glsl
+
+== Component tools of the app base (fetched from a branch, each checked by its hash)
+
+lib7zz.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/lib7zz.so
+  SHA-256:     b6a59359e4a9288ecafea3a953f54cd2a206599b99426fb14ed208d586feb936
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_atomic.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_atomic.so
+  SHA-256:     2688e1c2d33a4211632268c9064d027c7ddfc812a0b5bdcbbce93d63db5ec847
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_container.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_container.so
+  SHA-256:     7223dd2cc1e3d93f945ee762399d1bdd19157d049d30ca1d7c49f5ac0e48cb12
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_filesystem.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_filesystem.so
+  SHA-256:     b4ac8fce086e7d0e921ba81c0f9877eead2b8a483b0025b0804096c9dace44e6
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_iostreams.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_iostreams.so
+  SHA-256:     9dc46c33ba4fc88aa62a39454621be7f2163d4487ef7c0fd53402696958cbd2c
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_program_options.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_program_options.so
+  SHA-256:     06ed4d32d1ef33d6021adafe2ef51e4d45cf9e989a651a8e6ed069b280fd47b5
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_random.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_random.so
+  SHA-256:     f6af88369e6ab97075373922644d3147879687ec42146c6a6ba8dad13751fd28
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libboost_regex.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libboost_regex.so
+  SHA-256:     66853ad3f8e3f2a10447fc3d5585a5a26344ea8948453cb95d489c8a48bb4273
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libbz2.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libbz2.so
+  SHA-256:     5926def9852daa4f37328ba922260ab523f27dd78adfbf612d2767f3851b5def
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libc++_shared.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libc++_shared.so
+  SHA-256:     e09c2f45cf4cf8ae574f94b6c2650d99ead0d332d5396f6613f062a2d2d73540
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libiconv.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libiconv.so
+  SHA-256:     8cb9bccf191feedc7c5e3fda1320c7d948b6667587e6a1103e6f0a67123dc850
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libinnoextract.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libinnoextract.so
+  SHA-256:     81461ee8a9e7b3654ea7164776a5637ccc97f603026e9bfbc919c8a0ad67f2a2
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+liblzma.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/liblzma.so
+  SHA-256:     b3af26bcb46b9d742667712b3739da98bad3b9e97b820cfd54db2b468e30a81c
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+libz.so
+  version:     branch ludashi-components
+  URL:         https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/ludashi-components/component-tools/arm64-v8a/libz.so
+  SHA-256:     0098ea70690900d8c842d84639a10d10b850b833cd206fbd5802871b5ce32f33
+  used by:     upstream's Gradle build (started by tools/android/sek_app_build.sh)
+
+== The recompiler (dependencies from another port's tree, read only)
+
+FEX (source of the DLL and of the recompiler)
+  version:     commit 9fbdc00bd6401aff3b32d79e78ff98b8a13e4dcf
+  URL:         https://github.com/FEX-Emu/FEX.git
+  SHA-256:     a Git commit is its own check
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh; tools/wsl/sek_build_fex_ec.sh
+  note:        the submodules are pinned by that commit
+
+LLVM (x86-64 release)
+  version:     23.1.3
+  URL:         https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/LLVM-23.1.3-Linux-X64.tar.zst
+  SHA-256:     14d2f701eb68fb799001bdea6231048f3990690fa2f406d563555ff8f744daba   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+
+LLVM (sources; ours are patched)
+  version:     23.1.3, revision 0d261d1ca552c95a8f007e061c787ac7132fbcbc
+  URL:         https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/llvm-project-23.1.3.src.tar.xz
+  SHA-256:     c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34   (measured on a copy; no script checks it)
+  used by:     tools/wsl/sek_build_llvm_cc.sh, tools/wsl/sek_build_recomp_android.sh
+
+Android NDK r29 for Linux
+  version:     r29
+  URL:         https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+  SHA-256:     4abbbcdc842f3d4879206e9695d52709603e52dd68d3c1fff04b3b5e7a308ecf   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+  note:        the fetch script checks Google's SHA-1 87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b
+
+zlib
+  version:     1.3.1
+  URL:         https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.xz
+  SHA-256:     38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+
+zstd
+  version:     1.5.7
+  URL:         https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+  SHA-256:     eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+
+SDL3
+  version:     3.4.18
+  URL:         https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
+  SHA-256:     9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+
+Dear ImGui
+  version:     commit f1cc2ae15e53a861a874c3034aae6798fde194ab
+  URL:         https://github.com/ocornut/imgui/archive/f1cc2ae15e53a861a874c3034aae6798fde194ab.tar.gz
+  SHA-256:     f30be7f3e2136615b1848a9afb72f6dfd8a60820ddf1c1a85997bf3b722e7cfc   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+
+mimalloc
+  version:     3.6.0
+  URL:         https://github.com/microsoft/mimalloc/archive/refs/tags/v3.6.0.tar.gz
+  SHA-256:     c663101ba193b5b823c8541c1b719ab67e3ebf9976e425a02359a5cad5e52990   (measured on a copy; no script checks it)
+  used by:     fetch scripts in ~/rebuild-work/rebuild-tool; tools/wsl/sek_build_recomp*.sh
+
+Ubuntu 22.04 sysroot (.deb packages)
+  version:     whatever the archive has on the day
+  URL:         https://archive.ubuntu.com/ubuntu
+  SHA-256:     none
+  used by:     fetch-sysroot.py in ~/rebuild-work/rebuild-tool
+  note:        NOT pinned: no versions and no hashes in the script
+

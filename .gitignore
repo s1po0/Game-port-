@@ -1,0 +1,24 @@
+# Build outputs
+out/
+downloads/
+*.apk
+*.zip
+*.tar.zst
+*.tar.xz
+
+# Reference (not part of the build)
+reference/
+
+# OS / editor
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Game files (never commit)
+Games/
+*.exe
+*.dll
+*.pak
+*.sav

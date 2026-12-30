@@ -1,0 +1,44 @@
+Sekiro Recomp for Android
+Version @VERSION@
+
+An unofficial app that plays your own PC copy of Sekiro: Shadows Die Twice on Android. It is free. If you paid for it, somebody cheated you.
+
+You need your own copy of the game. There are no game files in this app, and it does not download any.
+
+This app is not made, supported or approved by FromSoftware, Activision or Valve. Sekiro: Shadows Die Twice is a trademark of its owners.
+
+
+FREE SOFTWARE
+
+This app is free software under the GNU General Public License, version 3. You may use it, pass it on and change it under the terms of that licence. It comes without any warranty: you use it at your own risk.
+
+The source code is here:
+https://github.com/Lazaer-YZY/sekiro-recomp
+
+That page also names the exact version of everything the app is built from, and how to build it.
+
+
+BUILT ON THE WORK OF OTHERS
+
+This app is a changed version of Winlator-Ludashi by StevenMXZ, which comes from Winlator Bionic by Pipetto-crypto and Winlator by brunodev85.
+https://github.com/StevenMXZ/Winlator-Ludashi
+
+It contains a changed version of the Bloodborne Android Rebuild Tool, Copyright (c) ducvd89, GNU GPL version 3 or later with additional terms. It rebuilds the game's code on your phone. It is not the original program, and its author does not support this app.
+https://github.com/ducvd89/Bloodborne-android-rebuild-tool
+
+The touch controls and the frame of the Menu's window are adapted from Lost Odyssey Recomp by freefrank, GNU GPL version 3, and changed by us.
+https://github.com/freefrank/LostOdysseyRecomp
+
+Two small parts, which save files safely and read the progress of the rebuild, are taken from Bloodborne-Android by ducvd89, GNU GPL version 2 or later, and changed by us.
+https://github.com/ducvd89/Bloodborne-Android
+
+It also contains changed versions of DXVK (Philip Rebohle, Joshua Ashton and others) and FEX (Ryan Houdek and others) and an adapted Snapdragon Game Super Resolution by Qualcomm, and, unchanged, the Turnip graphics driver of the Mesa project and the parts named in the notices below.
+
+At the first start it downloads Wine and other system files from the pages of the Winlator-Ludashi project. They have their own licences.
+
+Thank you to all of them.
+
+
+PROBLEMS
+
+Please report problems with this app on its own page (above), not to the projects it is built on. In the game: Menu > Advanced > Save report.
