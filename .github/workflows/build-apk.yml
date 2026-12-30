@@ -1,0 +1,102 @@
+name: Build base APK
+
+# Builds the base app (Winlator-Ludashi at the pinned commit, plus patches/ludashi/*.patch).
+# It does not contain the game, the rebuilt code or the Steam stub yet (see docs/PLAN.md).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "arena/9c211d56-game-port" ]
+    paths:
+      - "patches/ludashi/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      UPSTREAM: https://github.com/StevenMXZ/Winlator-Ludashi.git
+      UPSTREAM_COMMIT: 3c19563f7c2ed1674d1008f41f9ce7f754fc75be
+      NDK_VERSION: 29.0.14206865
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install glslang (upstream's CMake calls glslangValidator)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools
+          which glslangValidator
+
+      - name: Add the Rust Android target (upstream's Steam client is Rust)
+        run: rustup target add aarch64-linux-android
+
+      - name: Fetch upstream at the pinned commit
+        run: |
+          git clone --no-checkout "$UPSTREAM" upstream
+          git -C upstream checkout --force "$UPSTREAM_COMMIT"
+          git -C upstream submodule update --init --recursive
+
+      - name: Apply our patches
+        run: |
+          cd upstream
+          shopt -s nullglob
+          for p in "$GITHUB_WORKSPACE"/patches/ludashi/*.patch; do
+            echo "applying $(basename "$p")"
+            git apply --whitespace=nowarn "$p"
+          done
+
+      - name: Build debug APK
+        working-directory: upstream
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          chmod +x gradlew
+          export PATH="$ANDROID_HOME/ndk/$NDK_VERSION/shader-tools/linux-x86_64:$PATH"
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Show build errors as annotations
+        if: failure()
+        run: |
+          f="$RUNNER_TEMP/gradle.log"
+          [ -f "$f" ] || { echo "::error::no gradle log"; exit 0; }
+          { grep -n -E "FAILED:|: error|error:|undefined reference|ld\.lld|What went wrong" "$f" | head -12
+            echo "----- context -----"
+            n=$(grep -n -m1 -E "FAILED:|: error|error:" "$f" | cut -d: -f1 || true)
+            [ -n "$n" ] && sed -n "$((n>5?n-5:1)),$((n+25))p" "$f"
+          } > "$RUNNER_TEMP/errs.txt"
+          cut -c1-400 "$RUNNER_TEMP/errs.txt" | head -c 3500 > "$RUNNER_TEMP/errs2.txt"
+          cp "$RUNNER_TEMP/errs2.txt" "$GITHUB_STEP_SUMMARY" || true
+          msg=$(tr -d '\r' < "$RUNNER_TEMP/errs2.txt" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+          echo "::error::$msg"
+
+      - name: Upload Gradle log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: ${{ runner.temp }}/gradle.log
+          if-no-files-found: ignore
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bannerlord-recomp-base-debug
+          path: upstream/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

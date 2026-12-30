@@ -1,0 +1,16 @@
+# The AOB patterns of the port's patches to sekiro.exe: the single source (our rule: patches by pattern, never by address).
+# One per line: <name> <feature> <bytes>, ?? = any byte. Each must match exactly once in the exe's executable sections, or
+# its feature stays off (logged). <feature> = the steam_stub.ini key the pattern gates.
+# Used by: the Steam stub (tools/steamstub/gen_patterns.py -> out/steamstub/patterns_gen.h, k_<name>_pat[]) and the APK's
+#          exe analysis (tools/android/sek_app_assets.sh copies this file into the app's assets).
+# Meaning of each pattern and its patch: the comments above the patch functions in steam_stub.c.
+fill fill 85 C9 74 ?? 47 8B ?? ?? ?? ?? ?? ?? 45 ?? ?? 74
+# wideui: Scaleform's scale-mode computation for a movie's viewport (fill_ui_install in steam_stub.c); the match starts at
+#   "mov ecx,edx; cvtdq2ps xmm1,xmm1". Pattern from SekiroFix by Lyall (MIT), its first two bytes fixed.
+wideui fill_ui 8B CA 0F ?? ?? F3 0F ?? ?? ?? F3 0F ?? ?? ?? F3 0F ?? ?? F3 0F ?? ?? ?? F3 0F ?? ?? ?? F3 0F ?? ?? 85 ??
+scene scene 8B 93 10 01 00 00 83 C2 03 83 E2 FC 89 93 10 01 00 00 8B 8B 14 01 00 00 83 C1 03 83 E1 FC 89 8B 14 01 00 00
+ui scene_ui 8B 83 10 01 00 00 89 44 24 38 8B 83 14 01 00 00 89 44 24 3C C7 44 24 40 1C 00 00 00
+def scene_ui 8B 93 14 01 00 00 8B 83 10 01 00 00 C6 44 24 60 00 89 44 24 38 89 54 24 3C C7 44 24 40 18 00 00 00
+# kgicon: the key guide's icon remap reads "Controls Guide: Keyboard/Mouse" from the key-config manager: "mov rax,[rip+manager];
+#   cmp byte [rax+0x717],0; je; lea eax,[rbx-0x7d1]; cmp eax,0x3b" (sek_input.c: [input] prompts=controller|keyboard).
+kgicon prompts 48 8B 05 ?? ?? ?? ?? 80 B8 17 07 00 00 00 0F 84 ?? ?? ?? ?? 8D 83 2F F8 FF FF 83 F8 3B
