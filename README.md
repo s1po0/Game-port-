@@ -2,7 +2,7 @@
 
 Unofficial port of **Mount & Blade II: Bannerlord** (PC / Steam version) to Snapdragon phones and handhelds, following the architecture of [sekiro-recomp](https://github.com/Lazaer-YZY/sekiro-recomp). You bring your own copy of the game. There are no game files here or in the app.
 
-> **Status: project scaffold (v0.0.1-scaffold).** This repository is the starting point — app structure, build scripts, and documentation configured for Bannerlord. The game-specific parts (hot-function lists, Steam stub fixes, performance presets) still need to be generated and tuned on a real device. See [docs/PLAN.md](docs/PLAN.md) for the full roadmap.
+> **Status: project scaffold, not playable yet.** The fps numbers and the known issues below are unverified targets and examples, not measurements. This repository is the starting point — app structure, build scripts, and documentation configured for Bannerlord. The game-specific parts (hot-function lists, Steam stub fixes, performance presets) still need to be generated and tuned on a real device. See [docs/PLAN.md](docs/PLAN.md) for the full roadmap.
 
 **[Install](INSTALL.md)** | [Build it yourself](docs/BUILDING.md) | [Plan & roadmap](docs/PLAN.md) | [Known issues](docs/KNOWN_ISSUES.md)
 
@@ -15,7 +15,7 @@ Unofficial port of **Mount & Blade II: Bannerlord** (PC / Steam version) to Snap
 ## Install (summary)
 
 1. Copy the whole game folder from your PC to `Games/Bannerlord` on the phone.
-2. Install the APK from the [release page](https://github.com/s1po0/Game-port-/releases/latest).
+2. Install the APK from the release page (not published yet).
 3. Open the app and allow access to all files, so that it can read the game folder.
 4. Leave the phone on the charger. The app downloads ~380 MB once, then rebuilds the game's code for your phone. The first part takes 10–30 minutes; the rest runs in the background while charging (1–2.5 hours in total).
 
@@ -25,7 +25,7 @@ Full details: [INSTALL.md](INSTALL.md).
 
 | Device | Preset | Speed (target) |
 | --- | --- | --- |
-| AYN Thor / Odin 3 (Adreno 740) | Medium: 540p upscaled to 720p, 30 fps limit | 30 fps in towns and battles (to be measured) |
+| AYN Thor (Adreno 740) | Medium: 540p upscaled to 720p, 30 fps limit | 30 fps in towns and battles (to be measured) |
 | Galaxy S25 (Adreno 830) | High: 720p upscaled to screen, 30 fps limit | to be measured |
 | Galaxy S10 (Adreno 640) | Low: 360p upscaled to 720p, 20 fps limit | to be measured |
 

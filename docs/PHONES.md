@@ -1,6 +1,6 @@
 # Which phones — Bannerlord Recomp
 
-## Tested (target)
+## Targets (not yet tested on any device)
 
 | Device | Chip | Preset | Speed (target) |
 | --- | --- | --- | --- |

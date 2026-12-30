@@ -7,7 +7,7 @@
 - Once in a while the game may stop by itself. It then continues from its last save.
 - Saves from the PC do not load (different format). Start a new campaign.
 
-## Bannerlord-specific (expected)
+## Bannerlord-specific (unverified: to be measured on a device)
 
 - **Large battles**: 500-troop battles may drop to 10–15 fps on Adreno 740. Use Low preset and reduce troop count in options.
 - **Towns**: loading a town (e.g., Danustica, Epicrotea) can take 30–60 seconds on first visit (shader compilation).

@@ -19,7 +19,7 @@
 
 ## 3. Install the APK
 
-1. Download the APK from the [release page](https://github.com/s1po0/Game-port-/releases/latest).
+1. Download the APK from the release page (not published yet).
 2. Verify the SHA-256 checksum shown on the release page.
 3. Install it. Allow "Install unknown apps" for your browser/file manager if asked.
 
