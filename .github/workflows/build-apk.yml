@@ -43,6 +43,9 @@ jobs:
           sudo apt-get install -y -qq glslang-tools
           which glslangValidator
 
+      - name: Add the Rust Android target (upstream's Steam client is Rust)
+        run: rustup target add aarch64-linux-android
+
       - name: Fetch upstream at the pinned commit
         run: |
           git clone --no-checkout "$UPSTREAM" upstream
