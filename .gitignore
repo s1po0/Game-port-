@@ -1,0 +1,22 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg.bak
+
+# Android / build output
+build/
+*.apk
+*.aab
+keystore/
+*.keystore
+*.jks
+local.properties
+
+# Node (MCP server, if installed locally)
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/

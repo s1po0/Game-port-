@@ -1,0 +1,85 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.4"
+  GODOT_STATUS: "stable"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 (JDK for Android export)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
+
+      - name: Download Godot ${{ env.GODOT_VERSION }} ${{ env.GODOT_STATUS }}
+        run: |
+          mkdir -p /tmp/godot
+          cd /tmp/godot
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip"
+          unzip -q Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip
+          chmod +x Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64
+          sudo mv Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Install export templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd /tmp/godot
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
+          unzip -q -o Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          ls ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+
+      - name: Generate debug keystore (for CI testing only)
+        run: |
+          mkdir -p keystore
+          keytool -genkeypair -storetype JKS -keystore keystore/debug.keystore \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=CI, OU=Dev, O=GamePort, L=Erbil, ST=Erbil, C=IQ" -noprompt
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$GITHUB_WORKSPACE/keystore/debug.keystore" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> $GITHUB_ENV
+
+      - name: Configure Godot Android SDK paths
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings.cfg <<EOF
+          [export]
+          android/java_sdk_path="$JAVA_HOME"
+          android/android_sdk_path="$ANDROID_HOME"
+          EOF
+          cat ~/.config/godot/editor_settings.cfg
+
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Android" build/GamePort.apk
+          ls -lh build/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GamePort-APK
+          path: build/GamePort.apk
+          retention-days: 30
