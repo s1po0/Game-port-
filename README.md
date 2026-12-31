@@ -18,7 +18,7 @@
 
 ## پێویستییەکان
 
-1. **Godot 4.4** (stable) — https://godotengine.org/download
+1. **Godot 4.8** (stable) — https://godotengine.org/download
 2. **Node.js 18+** — بۆ MCP server
 3. **JDK 17** (Temurin) — بۆ دروستکردنی APK
 4. **Android SDK** — بۆ دروستکردنی APK (لەسەر کۆمپیوتەر، یان لە GitHub Actions بەخۆڕایی دروست دەبێت)
@@ -60,7 +60,7 @@ claude mcp add godot -e GODOT_PATH=/path/to/godot -e DEBUG=true -- npx -y @codin
 ```
 
 > ⚠️ `GODOT_PATH`: ئەگەر MCP نەتوانی Godot بدۆزێتەوە، ڕێگای تەواوی Godot دابنێ، بۆ نموونە:
-> - Windows: `C:/Godot/Godot_v4.4-stable_win64.exe`
+> - Windows: `C:/Godot/Godot_v4.8-stable_win64.exe`
 > - macOS: `/Applications/Godot.app/Contents/MacOS/Godot`
 > - Linux: `/usr/local/bin/godot`
 
@@ -78,7 +78,7 @@ claude mcp add godot -e GODOT_PATH=/path/to/godot -e DEBUG=true -- npx -y @codin
 ### ڕێگای ئاسان (پێشنیارکراو): GitHub Actions — بەخۆڕایی و ئۆتۆماتیک
 
 ئەم پڕۆژەیە فایلی `.github/workflows/build-android.yml` تێدایە. هەر جارێک push بکەیت، GitHub بەخۆڕایی:
-1. Godot 4.4 + JDK 17 + Android SDK دادەمەزرێنێت
+1. Godot 4.8 + JDK 17 + Android SDK دادەمەزرێنێت
 2. APK دروست دەکات
 3. وەک artifact دەیخاتە بەردەستت
 
@@ -86,7 +86,7 @@ claude mcp add godot -e GODOT_PATH=/path/to/godot -e DEBUG=true -- npx -y @codin
 
 ### ڕێگای لۆکاڵ (لەسەر کۆمپیوتەری خۆت)
 
-1. Godot بکەرەوە → **Editor → Manage Export Templates** → Download and Install (بۆ 4.4)
+1. Godot بکەرەوە → **Editor → Manage Export Templates** → Download and Install (بۆ 4.8)
 2. **Project → Install Android Build Template**
 3. **Editor → Editor Settings → Export → Android**: ڕێگای JDK 17 و Android SDK دابنێ
 4. **Project → Export → Android** → Export Project → `build/GamePort.apk`
@@ -137,4 +137,4 @@ build_apk.sh           — دروستکردنی APK لەسەر کۆمپیوتە�
 Yes — we can build a Godot game, use MCP during development (so an AI assistant can run/debug the game), and export an Android APK. MCP itself does **not** go inside the APK; it runs on your PC while developing. The APK is the final game for phones.
 
 - **MCP:** `@coding-solo/godot-mcp` via `npx -y @coding-solo/godot-mcp` (configs included for Cursor, Claude Code, Cline, VS Code)
-- **APK:** GitHub Actions workflow builds `GamePort.apk` automatically on every push, or run `./build_apk.sh` locally with Godot 4.4 + JDK 17 + Android SDK.
+- **APK:** GitHub Actions workflow builds `GamePort.apk` automatically on every push, or run `./build_apk.sh` locally with Godot 4.8 + JDK 17 + Android SDK.

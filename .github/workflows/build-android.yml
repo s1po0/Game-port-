@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  GODOT_VERSION: "4.4"
+  GODOT_VERSION: "4.8"
   GODOT_STATUS: "stable"
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
 
       - name: Download Godot ${{ env.GODOT_VERSION }} ${{ env.GODOT_STATUS }}
         run: |

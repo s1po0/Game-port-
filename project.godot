@@ -13,7 +13,7 @@ config_version=5
 config/name="Game Port"
 config/description="Godot game with MCP support — export to Android APK."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.4", "GL Compatibility")
+config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [display]
