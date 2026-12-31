@@ -1,0 +1,54 @@
+name: Get Godot Android Editor
+
+# Downloads the official Godot 4.8 Android Editor APK and this project
+# template, and publishes both as artifacts so they can be installed /
+# opened directly on a phone.
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  workflow_dispatch:
+
+jobs:
+  get-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download official Godot 4.8 Android Editor APK
+        run: |
+          wget -q "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_editor.apk"
+          ls -lh Godot_v4.8-stable_android_editor.apk
+
+      - name: Zip project template (for importing into Godot on phone)
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          skip_dirs = {".git", "node_modules", ".godot", "build"}
+          with zipfile.ZipFile("GamePort-Template.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for root, dirs, files in os.walk("."):
+                  dirs[:] = [d for d in dirs if d not in skip_dirs]
+                  for f in files:
+                      path = os.path.join(root, f)
+                      if path == "./GamePort-Template.zip":
+                          continue
+                      z.write(path)
+          print("GamePort-Template.zip created")
+          PY
+          ls -lh GamePort-Template.zip
+
+      - name: Upload Godot Android Editor APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Godot-4.8-Android-Editor
+          path: Godot_v4.8-stable_android_editor.apk
+          retention-days: 90
+
+      - name: Upload project template ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: GamePort-Template
+          path: GamePort-Template.zip
+          retention-days: 90

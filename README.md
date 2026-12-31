@@ -25,6 +25,24 @@
 
 ---
 
+## Godot لەسەر مۆبایل (Android) — بۆ دروستکردنی یاری لە تەلەفۆنەکەت
+
+ئەگەر دەتەوێت **لەسەر مۆبایلەکەت** بە Godot یاری دروست بکەیت، ئەپی Godot Editorـی فەرمی بۆ Android دابەزێنە:
+
+- 🔗 ڕاستەوخۆ: https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_editor.apk
+- یان لەم ڕیپۆیە: **Actions → Get Godot Android Editor → Godot-4.8-Android-Editor** (هەمان APKـی فەرمییە)
+
+پاشان:
+1. APKـەکە لەسەر مۆبایلەکەت بکەرەوە و دامەزڕێنە (ڕێگە بدە بۆ "Install unknown apps")
+2. Godot بکەرەوە — دەتوانیت پڕۆژەی نوێ دروست بکەیت، یان ئەم تەمپڵێیتە بەکاربهێنیت:
+   لە **Actions → Get Godot Android Editor → GamePort-Template** فایلی ZIP دابگرە،
+   لەناو مۆبایلەکەت بیکەرەوە (unzip)، پاشان لە Godot کرتە بکە لەسەر **Import** و فولدەرەکە هەڵبژێرە (ئەوەی تێیدا `project.godot` هەیە)
+3. لەناو Godotـەکەدا دەست بکە بە دروستکردنی یارییەکەت — سینەکان، سکریپتەکان، هەموو شتێک
+
+> تێبینی: هەمان پڕۆژە لەسەر PC (Godot 4.8) و لەسەر مۆبایل (Godot Editor) دەکرێتەوە. MCP لەسەر PC کار دەکات بۆ ئەوەی AI یارمەتیت بدات؛ لەناو ئەپی مۆبایلەکەدا خۆت ڕاستەوخۆ کار دەکەیت.
+
+---
+
 ## ١) دانانی MCP بۆ Godot
 
 بەکارھێنراو: [`@coding-solo/godot-mcp`](https://github.com/Coding-Solo/godot-mcp) — بەناوبانگترین MCP بۆ Godot.
