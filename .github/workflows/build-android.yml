@@ -70,7 +70,11 @@ jobs:
           cd /tmp/godot
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
           unzip -q -o Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          find ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable -maxdepth 2 | head -30
+          # Godot 4.8 expects the template files directly in the version
+          # folder; the .tpz nests them under templates/, so flatten it.
+          cd ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          if [ -d templates ]; then mv templates/* .; rmdir templates; fi
+          ls ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
 
       - name: Import project (headless)
         run: |
@@ -145,7 +149,7 @@ jobs:
             ls "$SDK_ROOT/build-tools" 2>&1 || true
             ls ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/templates 2>&1 || true
             echo "----- editor settings -----"
-            cat ~/.config/godot/editor_settings-4.8.tres 2>&1 || true
+            grep "export/android" ~/.config/godot/editor_settings-4.8.tres 2>&1 || true
             echo "===== godot export (verbose) ====="
           } > export.log
           godot --verbose --headless --path . --export-release "Android" build/GamePort.apk 2>&1 | tee -a export.log
