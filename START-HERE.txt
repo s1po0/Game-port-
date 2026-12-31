@@ -8,7 +8,7 @@
 1) Godot-4.8-Android-Editor.apk  (گەورە، ~288 MB)
    ئەمە ئەپی Godot Editorـە بۆ مۆبایل. دەمەزرێنە لەسەر تەلەفۆنەکەت.
 
-2) GamePort-Template.zip  (بچووک، ~187 KB)  ← ئەم فایلەی ئێستا
+2) Godot-Project-With-MCP.zip  (بچووک، ~187 KB)  ← ئەم فایلەی ئێستا
    پڕۆژەیەکی بەتاڵە بە MCPـەوە لەناویدا (addons/godot_mcp).
 
 هەنگاوەکان لەسەر مۆبایل:

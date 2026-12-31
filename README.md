@@ -35,7 +35,7 @@
 پاشان:
 1. APKـەکە لەسەر مۆبایلەکەت بکەرەوە و دامەزڕێنە (ڕێگە بدە بۆ "Install unknown apps")
 2. Godot بکەرەوە — دەتوانیت پڕۆژەی نوێ دروست بکەیت، یان ئەم تەمپڵێیتە بەکاربهێنیت:
-   لە **Actions → Get Godot Android Editor → GamePort-Template** فایلی ZIP دابگرە،
+   لە **Actions → Get Godot Android Editor → Godot-Project-With-MCP** فایلی ZIP دابگرە،
    لەناو مۆبایلەکەت بیکەرەوە (unzip)، پاشان لە Godot کرتە بکە لەسەر **Import** و فولدەرەکە هەڵبژێرە (ئەوەی تێیدا `project.godot` هەیە)
 3. لەناو Godotـەکەدا دەست بکە بە دروستکردنی یارییەکەت — سینەکان، سکریپتەکان، هەموو شتێک
 
@@ -70,7 +70,7 @@
 
 MCP لەناو Godotـەکەدایە (`addons/godot_mcp` + کۆنفیگەکان)، و دوو ڕێگە هەیە بۆ هەر پڕۆژەیەکی نوێ:
 
-1. **تەمپڵێیتەکە بکاربهێنە** (ئاسانترین): لە **Actions → Get Godot Android Editor → GamePort-Template**
+1. **تەمپڵێیتەکە بکاربهێنە** (ئاسانترین): لە **Actions → Get Godot Android Editor → Godot-Project-With-MCP**
    فایلی ZIP دابگرە — ئەم پڕۆژەیە خۆیەتی بە MCPـەوە. هەر جارێک بیکەرەوە بە ناوی نوێ،
    پاشان لە Godotدا دەست پێ بکە.
 2. **بۆ هەر پڕۆژەیەکی ئامادەت** (لەسەر PC):

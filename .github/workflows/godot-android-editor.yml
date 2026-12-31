@@ -27,17 +27,17 @@ jobs:
           python3 - <<'PY'
           import os, zipfile
           skip_dirs = {".git", "node_modules", ".godot", "build"}
-          with zipfile.ZipFile("GamePort-Template.zip", "w", zipfile.ZIP_DEFLATED) as z:
+          with zipfile.ZipFile("Godot-Project-With-MCP.zip", "w", zipfile.ZIP_DEFLATED) as z:
               for root, dirs, files in os.walk("."):
                   dirs[:] = [d for d in dirs if d not in skip_dirs]
                   for f in files:
                       path = os.path.join(root, f)
-                      if path == "./GamePort-Template.zip" or f.endswith(".apk"):
+                      if path == "./Godot-Project-With-MCP.zip" or f.endswith(".apk"):
                           continue
                       z.write(path)
-          print("GamePort-Template.zip created")
+          print("Godot-Project-With-MCP.zip created")
           PY
-          ls -lh GamePort-Template.zip
+          ls -lh Godot-Project-With-MCP.zip
 
       - name: Upload Godot Android Editor APK
         uses: actions/upload-artifact@v4
@@ -49,6 +49,6 @@ jobs:
       - name: Upload project template ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: GamePort-Template
-          path: GamePort-Template.zip
+          name: Godot-Project-With-MCP
+          path: Godot-Project-With-MCP.zip
           retention-days: 90
