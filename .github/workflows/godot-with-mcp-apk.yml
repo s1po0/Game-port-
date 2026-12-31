@@ -1,0 +1,121 @@
+name: Godot APK With MCP Inside
+
+# Downloads the official Godot 4.8 Android Editor APK, injects the MCP
+# addon (addons/godot_mcp) and the ready project template INTO the APK
+# itself (assets/addons/godot_mcp, assets/godot_mcp_addon,
+# assets/GamePortTemplate), then re-signs it and publishes the result as
+# Godot-With-MCP.apk.
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  workflow_dispatch:
+
+jobs:
+  repack-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build-tools (zipalign + apksigner)
+        run: |
+          set -x
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "build-tools;36.1.0" "platform-tools" || true
+          ls "$SDK_ROOT/build-tools"
+
+      - name: Download official Godot 4.8 Android Editor APK
+        run: |
+          set -x
+          wget -q "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_editor.apk" -O editor.apk
+          ls -lh editor.apk
+          unzip -l editor.apk | head -120 > apk-listing.txt || true
+          cat apk-listing.txt
+
+      - name: Prepare MCP files to inject
+        run: |
+          set -x
+          mkdir -p inject/assets/addons inject/assets/godot_mcp_addon inject/assets/GamePortTemplate
+          # MCP bridge addon -> two plausible in-APK locations
+          cp -R addons/godot_mcp inject/assets/addons/
+          cp -R addons/godot_mcp inject/assets/godot_mcp_addon/
+          # Ready project template (with MCP already enabled) inside the APK
+          cp project.godot export_presets.cfg icon.svg mcp.json package.json START-HERE.txt inject/assets/GamePortTemplate/
+          cp -R scenes scripts addons .cursor inject/assets/GamePortTemplate/
+          find inject -type f | sort | head -100
+
+      - name: Inject MCP files into the editor APK and repack
+        run: |
+          set -x
+          python3 - <<'PY'
+          import os, zipfile
+          src = "editor.apk"
+          dst = "Godot-With-MCP-unsigned.apk"
+          with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w") as zout:
+              for item in zin.infolist():
+                  zout.writestr(item, zin.read(item.filename))
+              for root, dirs, files in os.walk("inject"):
+                  for f in files:
+                      full = os.path.join(root, f)
+                      arc = os.path.relpath(full, "inject")
+                      zout.write(full, arc)
+          print("repacked ->", dst)
+          PY
+          ls -lh Godot-With-MCP-unsigned.apk
+          unzip -l Godot-With-MCP-unsigned.apk | grep -E "godot_mcp|GamePortTemplate" | head -30
+
+      - name: Zipalign and sign with CI debug key
+        run: |
+          set -x
+          BT="$SDK_ROOT/build-tools/36.1.0"
+          [ -x "$BT/zipalign" ] || BT="$SDK_ROOT/build-tools/35.0.0"
+          "$BT/zipalign" -f -p 4 Godot-With-MCP-unsigned.apk Godot-With-MCP-aligned.apk
+          mkdir -p keystore
+          keytool -genkeypair -storetype JKS -keystore keystore/debug.keystore \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=CI, OU=Dev, O=GamePort, L=Erbil, ST=Erbil, C=IQ" -noprompt
+          "$BT/apksigner" sign --ks keystore/debug.keystore \
+            --ks-pass pass:android --key-pass pass:android \
+            --out Godot-With-MCP.apk Godot-With-MCP-aligned.apk
+          "$BT/apksigner" verify --print-certs Godot-With-MCP.apk | head -5
+          ls -lh Godot-With-MCP.apk
+
+      - name: Upload modified Godot APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Godot-With-MCP
+          path: Godot-With-MCP.apk
+          retention-days: 90
+
+      - name: Report failure log (on failure)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "Automatic CI failure report for run ${{ github.run_id }}"
+            echo "Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '```'
+            head -c 20000 apk-listing.txt 2>/dev/null || true
+            echo '```'
+          } > /tmp/issue-body.md
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Godot-With-MCP APK failure ${{ github.run_id }}" \
+            --body-file /tmp/issue-body.md || true
