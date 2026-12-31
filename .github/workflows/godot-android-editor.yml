@@ -32,7 +32,7 @@ jobs:
                   dirs[:] = [d for d in dirs if d not in skip_dirs]
                   for f in files:
                       path = os.path.join(root, f)
-                      if path == "./GamePort-Template.zip":
+                      if path == "./GamePort-Template.zip" or f.endswith(".apk"):
                           continue
                       z.write(path)
           print("GamePort-Template.zip created")

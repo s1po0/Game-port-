@@ -43,6 +43,29 @@
 
 ---
 
+## بە یارمەتی AI یاری دروست بکە (MCP)
+
+سێ ڕێگە هەیە بە یارمەتی AI کار بکەیت — هەموویان ئێستا ئامادەن:
+
+1. **لێرە لەگەڵ من (Arena AI):** پێم بڵێ چ یارییەک دەتەوێت، فایلەکانی (سینەکان و سکریپتەکان)
+   لە پڕۆژەکەدا دروست دەکەم، و APKـەکە لە GitHub Actions خۆکار دروست دەبێت. پاشان
+   تەمپڵێیتەکە دابگرە و لە Godotـی مۆبایلەکەت بیکەرەوە و دەستکاری بکە.
+
+2. **لەسەر PC بە MCP:** لە کۆمپیوتەرەکەت Godot 4.8 بکەرەوە لەگەڵ Cursor / Claude Code.
+   MCP لەناو پڕۆژەکەدایە (`package.json` → `@coding-solo/godot-mcp`):
+   ```bash
+   npm install
+   claude mcp add godot -- npx -y @coding-solo/godot-mcp
+   ```
+   هەروەها **Godot MCP Bridge plugin** لە `addons/godot_mcp/` لەناو خودی Godotـەکەدایە و
+   چالاکە (لە `project.godot` دا). بۆ بەکارھێنانی لەگەڵ ئێدیتەرە کراوەکەدا، server binaryـی
+   هاوتای لە https://github.com/zeegzoog/godot-mcp/releases دابگرە و لە MCP clientـەکەت تۆماری بکە.
+
+3. **لەسەر مۆبایل:** Godot Editorـی Android (سەرەوە) بکەرەوە و پڕۆژەکە Import بکە — بە دەستت
+   یاری دروست دەکەیت، و بۆ یارمەتی AI بگەڕێوە لێرە بۆ من بنووسە.
+
+---
+
 ## ١) دانانی MCP بۆ Godot
 
 بەکارھێنراو: [`@coding-solo/godot-mcp`](https://github.com/Coding-Solo/godot-mcp) — بەناوبانگترین MCP بۆ Godot.
