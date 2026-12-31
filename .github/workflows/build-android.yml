@@ -14,6 +14,7 @@ env:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,16 +25,26 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Use the Android SDK that is preinstalled on GitHub runners
+      # (avoids the third-party setup-android action).
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
+          set -x
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          ls "$SDK_ROOT" || true
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+            || "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+          ls "$SDK_ROOT/platforms" || true
 
       - name: Download Godot ${{ env.GODOT_VERSION }} ${{ env.GODOT_STATUS }}
         run: |
+          set -x
           mkdir -p /tmp/godot
           cd /tmp/godot
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip"
@@ -44,38 +55,65 @@ jobs:
 
       - name: Install export templates
         run: |
+          set -x
           mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
           cd /tmp/godot
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
           unzip -q -o Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          ls ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          find ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable -maxdepth 2 | head -30
 
-      - name: Generate debug keystore (for CI testing only)
+      - name: Import project (headless)
+        run: |
+          godot --headless --editor --path . --quit 2>&1 | tail -20 || true
+
+      - name: Generate CI keystore (testing only, do not ship to Play Store)
         run: |
           mkdir -p keystore
           keytool -genkeypair -storetype JKS -keystore keystore/debug.keystore \
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass android -keypass android \
             -dname "CN=CI, OU=Dev, O=GamePort, L=Erbil, ST=Erbil, C=IQ" -noprompt
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$GITHUB_WORKSPACE/keystore/debug.keystore" >> $GITHUB_ENV
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> $GITHUB_ENV
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> $GITHUB_ENV
+          # Point the Android preset (runner copy only) at this keystore,
+          # for both debug and release signing.
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("export_presets.cfg")
+          t = p.read_text()
+          ks = str(pathlib.Path("keystore/debug.keystore").resolve())
+          t = t.replace('keystore/debug=""', f'keystore/debug="{ks}"')
+          t = t.replace('keystore/release=""', f'keystore/release="{ks}"')
+          t = t.replace('keystore/debug_user=""', 'keystore/debug_user="androiddebugkey"')
+          t = t.replace('keystore/release_user=""', 'keystore/release_user="androiddebugkey"')
+          t = t.replace('keystore/debug_password=""', 'keystore/debug_password="android"')
+          t = t.replace('keystore/release_password=""', 'keystore/release_password="android"')
+          p.write_text(t)
+          print(p.read_text())
+          PY
 
       - name: Configure Godot Android SDK paths
         run: |
           mkdir -p ~/.config/godot
-          cat > ~/.config/godot/editor_settings.cfg <<EOF
+          for f in ~/.config/godot/editor_settings.cfg ~/.config/godot/editor_settings-4.cfg; do
+            cat > "$f" <<EOF
           [export]
           android/java_sdk_path="$JAVA_HOME"
-          android/android_sdk_path="$ANDROID_HOME"
+          android/android_sdk_path="$SDK_ROOT"
           EOF
-          cat ~/.config/godot/editor_settings.cfg
+          done
+          cat ~/.config/godot/editor_settings-4.cfg
 
       - name: Export Android APK
         run: |
+          set -x
           mkdir -p build
           godot --headless --path . --export-release "Android" build/GamePort.apk
           ls -lh build/
+          test -s build/GamePort.apk
+          # Show (do not fail on) signature info when apksigner is available.
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          [ -x "$APKSIGNER" ] || APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+          if [ -x "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs build/GamePort.apk || true; fi
+          unzip -l build/GamePort.apk | head -25
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

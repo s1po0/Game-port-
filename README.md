@@ -29,6 +29,8 @@
 
 بەکارھێنراو: [`@coding-solo/godot-mcp`](https://github.com/Coding-Solo/godot-mcp) — بەناوبانگترین MCP بۆ Godot.
 
+MCP serverـەکە **لەناو ئێرە لە پڕۆژەکەدا هەیە** (`package.json`): جارێک `npm install` بکە لەسەر کۆمپیوتەرەکەت، پاشان `npm run mcp` کاری دەکات — یان هەر کۆنفیگە ئامادەکراوەکان بەکاربهێنە (خۆکار دادەبەزێنن). تاقیکراوەتەوە و دەست دەدات بە ئەدواتەکان: `launch_editor`, `run_project`, `get_debug_output`, `get_godot_version`, `create_scene`, `add_node`...
+
 ئەم پڕۆژەیە ئامادەی کردووە:
 - `.cursor/mcp.json` — بۆ Cursor
 - `mcp.json` — بۆ Claude Code / Cline / هەر MCP clientێک

@@ -1,0 +1,13 @@
+{
+  "name": "game-port",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Godot 4.8 game with MCP support and Android APK export.",
+  "scripts": {
+    "mcp": "godot-mcp",
+    "build:apk": "./build_apk.sh"
+  },
+  "dependencies": {
+    "@coding-solo/godot-mcp": "^0.1.1"
+  }
+}
