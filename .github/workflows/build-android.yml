@@ -106,12 +106,12 @@ jobs:
         run: |
           set -x
           mkdir -p build
-          godot --headless --path . --export-release "Android" build/GamePort.apk
+          godot --headless --path . --export-release "Android" build/GamePort.apk 2>&1 | tee export.log
           ls -lh build/
           test -s build/GamePort.apk
           # Show (do not fail on) signature info when apksigner is available.
-          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
-          [ -x "$APKSIGNER" ] || APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+          APKSIGNER="$SDK_ROOT/build-tools/36.1.0/apksigner"
+          [ -x "$APKSIGNER" ] || APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
           if [ -x "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs build/GamePort.apk || true; fi
           unzip -l build/GamePort.apk | head -25
 
@@ -121,3 +121,16 @@ jobs:
           name: GamePort-APK
           path: build/GamePort.apk
           retention-days: 30
+
+      # If export fails again, push the log to a branch so it can be read
+      # back through the GitHub API.
+      - name: Save export log (on failure)
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "418982499+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "ci-log-${{ github.run_id }}"
+          cp export.log ci-export.log || true
+          git add ci-export.log
+          git commit -m "CI export log for run ${{ github.run_id }}" || true
+          git push origin HEAD
