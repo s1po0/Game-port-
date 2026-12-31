@@ -113,19 +113,18 @@ keytool -v -genkey -keystore release.keystore -alias gameport -keyalg RSA -keysi
 
 ---
 
-## یارییەکە چییە؟
+## ئەم پڕۆژەیە چییە؟
 
-یارییەکی سادەی کۆکردنەوەیە (touch-friendly):
-- لەسەر مۆبایل: دەست لەسەر شاشە بکە / بڕۆ
-- لەسەر PC: کلیک یان WASD / ئاڕاستەکان
-- دراوە زەردەکان کۆ بکەرەوە بۆ زیادکردنی Score
+تەمپڵێیتێکی ئامادەی **بەتاڵە** — هیچ یارییەک تێدا نییە. تەنها ئەو شتانە ئامادەن کە پێویستن:
+Godot 4.8 + MCP + ڕێکخستنی Android APK. یارییەکەی خۆت تێدا دروست دەکەیت:
+سینەکان لە `scenes/` و سکریپتەکان لە `scripts/` دابنێ.
 
 فایلەکان:
 ```
-project.godot          — ڕێکخستنی Godot
-export_presets.cfg     — ڕێکخستنی Android export
-scenes/main.tscn       — سینەی سەرەکی
-scripts/main.gd        — لۆجیکی یارییەکە
+project.godot          — ڕێکخستنی Godot 4.8
+export_presets.cfg     — ڕێکخستنی Android export (APK)
+scenes/main.tscn       — سینەی سەرەکیی بەتاڵ ( دەست پێ بکە لێرەوە)
+package.json           — MCP server لەناو پڕۆژەکەدا (@coding-solo/godot-mcp)
 .cursor/mcp.json       — MCP بۆ Cursor
 mcp.json               — MCP بۆ Claude Code / Cline
 .github/workflows/     — دروستکردنی APK لە GitHub
