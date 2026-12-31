@@ -15,6 +15,9 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,22 +28,29 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Use the Android SDK that is preinstalled on GitHub runners
-      # (avoids the third-party setup-android action).
+      # Use the Android SDK that is preinstalled on GitHub runners.
+      # Godot 4.8 requires exactly: platform-tools, build-tools/36.1.0,
+      # platforms/android-36, cmdline-tools/latest.
       - name: Install Android SDK packages
         run: |
           set -x
-          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          ls "$SDK_ROOT" || true
-          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
           echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
-            || "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
-          ls "$SDK_ROOT/platforms" || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.1.0" "cmdline-tools;latest"
+          echo "--- SDK_ROOT contents ---"
+          ls "$SDK_ROOT"
+          ls "$SDK_ROOT/build-tools"
+          ls "$SDK_ROOT/platforms"
+          test -d "$SDK_ROOT/platform-tools"
+          test -d "$SDK_ROOT/build-tools/36.1.0"
+          test -d "$SDK_ROOT/platforms/android-36"
+          test -d "$SDK_ROOT/cmdline-tools/latest"
+          test -f "$SDK_ROOT/build-tools/36.1.0/apksigner"
+          test -f "$SDK_ROOT/platform-tools/adb"
 
       - name: Download Godot ${{ env.GODOT_VERSION }} ${{ env.GODOT_STATUS }}
         run: |
@@ -90,28 +100,58 @@ jobs:
           print(p.read_text())
           PY
 
+      # Godot 4.8 stores editor settings in editor_settings-4.8.tres
+      # (a Resource file, not the old .cfg). Insert the SDK paths there.
       - name: Configure Godot Android SDK paths
         run: |
-          mkdir -p ~/.config/godot
-          for f in ~/.config/godot/editor_settings.cfg ~/.config/godot/editor_settings-4.cfg; do
-            cat > "$f" <<EOF
-          [export]
-          android/java_sdk_path="$JAVA_HOME"
-          android/android_sdk_path="$SDK_ROOT"
-          EOF
-          done
-          cat ~/.config/godot/editor_settings-4.cfg
+          python3 - <<'PY'
+          import os, pathlib, re
+          cfg = pathlib.Path.home() / ".config" / "godot" / "editor_settings-4.8.tres"
+          cfg.parent.mkdir(parents=True, exist_ok=True)
+          java = os.environ["JAVA_HOME"]
+          sdk = os.environ["SDK_ROOT"]
+          kv = {
+              "export/android/java_sdk_path": java,
+              "export/android/android_sdk_path": sdk,
+          }
+          if cfg.exists():
+              text = cfg.read_text()
+          else:
+              text = '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
+          if "[gd_resource" not in text:
+              text = '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' + text
+          for k, v in kv.items():
+              line = f'{k} = "{v}"'
+              pat = re.compile(rf'^{re.escape(k)}\s*=.*$', re.M)
+              if pat.search(text):
+                  text = pat.sub(line, text)
+              elif "[resource]" in text:
+                  text = text.replace("[resource]\n", "[resource]\n" + line + "\n", 1)
+              else:
+                  text += "\n[resource]\n" + line + "\n"
+          cfg.write_text(text)
+          print(cfg.read_text())
+          PY
 
       - name: Export Android APK
         run: |
           set -x
           mkdir -p build
-          godot --headless --path . --export-release "Android" build/GamePort.apk 2>&1 | tee export.log
+          {
+            echo "===== diagnostics ====="
+            echo "JAVA_HOME=$JAVA_HOME"
+            echo "SDK_ROOT=$SDK_ROOT"
+            java -version 2>&1 || true
+            ls "$SDK_ROOT/build-tools" 2>&1 || true
+            ls ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/templates 2>&1 || true
+            echo "----- editor settings -----"
+            cat ~/.config/godot/editor_settings-4.8.tres 2>&1 || true
+            echo "===== godot export (verbose) ====="
+          } > export.log
+          godot --verbose --headless --path . --export-release "Android" build/GamePort.apk 2>&1 | tee -a export.log
           ls -lh build/
           test -s build/GamePort.apk
-          # Show (do not fail on) signature info when apksigner is available.
           APKSIGNER="$SDK_ROOT/build-tools/36.1.0/apksigner"
-          [ -x "$APKSIGNER" ] || APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
           if [ -x "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs build/GamePort.apk || true; fi
           unzip -l build/GamePort.apk | head -25
 
@@ -122,15 +162,21 @@ jobs:
           path: build/GamePort.apk
           retention-days: 30
 
-      # If export fails again, push the log to a branch so it can be read
-      # back through the GitHub API.
-      - name: Save export log (on failure)
+      # If export fails, report the log in a GitHub issue so it can be
+      # read back through the GitHub API.
+      - name: Report export log (on failure)
         if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "418982499+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "ci-log-${{ github.run_id }}"
-          cp export.log ci-export.log || true
-          git add ci-export.log
-          git commit -m "CI export log for run ${{ github.run_id }}" || true
-          git push origin HEAD
+          {
+            echo "Automatic CI failure report for run ${{ github.run_id }}"
+            echo "Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '```'
+            tail -c 40000 export.log 2>/dev/null || true
+            echo '```'
+          } > /tmp/issue-body.md
+          gh issue create --repo "${{ github.repository }}" \
+            --title "CI export log ${{ github.run_id }}" \
+            --body-file /tmp/issue-body.md || true
